@@ -19,10 +19,10 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'REPLACE_WITH_ANDROID_API_KEY',
-    appId: '1:000000000000:android:0000000000000000000000',
-    messagingSenderId: '000000000000',
-    projectId: 'daily-vita-app',
-    storageBucket: 'daily-vita-app.firebasestorage.app',
+    apiKey: 'AIzaSyBUz7V7LNUnLeQiVNE2N80xer2nnv9j-LQ',
+    appId: '1:1060841505088:android:ff0455a4696207f9e47aa5',
+    messagingSenderId: '1060841505088',
+    projectId: 'dailyvita-9e5a7',
+    storageBucket: 'dailyvita-9e5a7.firebasestorage.app',
   );
 }
