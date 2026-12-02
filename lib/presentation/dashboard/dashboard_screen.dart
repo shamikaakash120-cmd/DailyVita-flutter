@@ -113,6 +113,25 @@ class DashboardScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          VitaCard(
+            onTap: () => context.push('/gallery'),
+            child: Row(
+              children: [
+                Icon(Icons.palette_outlined, color: colors.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Component Gallery',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+              ],
+            ),
+          ),
         ],
       ),
     );

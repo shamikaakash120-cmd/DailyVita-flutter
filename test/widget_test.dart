@@ -1,8 +1,12 @@
 import 'package:daily_vita/app/app.dart';
 import 'package:daily_vita/domain/entities/wellness_snapshot.dart';
 import 'package:daily_vita/domain/services/wellness_score_service.dart';
+import 'package:daily_vita/presentation/gallery/component_gallery_screen.dart';
+import 'package:daily_vita/providers/app_providers.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('WellnessScoreService computes a bounded 0-100 score', () {
@@ -22,11 +26,49 @@ void main() {
     expect(service.calculateScore(snapshot), 100);
   });
 
+  test('ThemeModeNotifier persists selected ThemeMode in SharedPreferences',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      'daily_vita_theme_mode': 'dark',
+    });
+    final prefs = await SharedPreferences.getInstance();
+
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    expect(container.read(themeModeProvider), ThemeMode.dark);
+
+    await container
+        .read(themeModeProvider.notifier)
+        .setThemeMode(ThemeMode.light);
+    expect(container.read(themeModeProvider), ThemeMode.light);
+    expect(prefs.getString('daily_vita_theme_mode'), 'light');
+  });
+
   testWidgets('DailyVitaApp renders Dashboard on startup', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: DailyVitaApp()));
     await tester.pumpAndSettle();
 
     expect(find.text('DailyVita'), findsOneWidget);
     expect(find.text('Wellness Score'), findsOneWidget);
+  });
+
+  testWidgets('ComponentGalleryScreen renders all core widgets',
+      (tester) async {
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: ComponentGalleryScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Component Gallery'), findsOneWidget);
+    expect(find.text('Filled Primary'), findsOneWidget);
+    expect(find.text('Outlined Secondary'), findsOneWidget);
+    expect(find.text('Destructive Action'), findsOneWidget);
   });
 }

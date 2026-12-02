@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'vita_empty_state.dart';
+import 'vita_error_view.dart';
+import 'vita_loader.dart';
+
 /// Standardized wrapper for [AsyncValue] that guarantees loading, error,
 /// and optional empty states are always rendered gracefully.
 class AsyncValueWidget<T> extends StatelessWidget {
@@ -23,81 +27,17 @@ class AsyncValueWidget<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-
     return value.when(
-      loading: () => const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: CircularProgressIndicator(),
-        ),
-      ),
-      error: (error, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.error_outline, size: 40, color: colors.error),
-              const SizedBox(height: 12),
-              Text(
-                'Something went wrong',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                error.toString(),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-              if (onRetry != null) ...[
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: onRetry,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Try again'),
-                ),
-              ],
-            ],
-          ),
-        ),
+      loading: () => const VitaLoader(),
+      error: (error, _) => VitaErrorView(
+        message: error.toString(),
+        onRetry: onRetry,
       ),
       data: (resolved) {
         if (isEmpty != null && isEmpty!(resolved)) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.inbox_outlined,
-                    size: 40,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    emptyTitle,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    emptyMessage,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          return VitaEmptyState(
+            title: emptyTitle,
+            message: emptyMessage,
           );
         }
         return data(resolved);

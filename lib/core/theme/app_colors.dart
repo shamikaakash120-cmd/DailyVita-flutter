@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 /// Semantic color tokens for DailyVita.
 ///
-/// All UI colors must reference [AppColors] or `Theme.of(context).colorScheme`
-/// so light and dark themes stay consistent without hard-coded hex values.
+/// All UI colors must reference [AppColors], [AppSemanticColors], or
+/// `Theme.of(context).colorScheme` so light and dark themes stay consistent
+/// without hard-coded hex values in widgets.
 class AppColors {
   const AppColors._();
 
@@ -27,7 +28,74 @@ class AppColors {
   static const Color darkSurface = Color(0xFF162220);
   static const Color darkError = Color(0xFFF2B8B5);
 
-  // Status accents
+  // Semantic status accents (Light)
   static const Color success = Color(0xFF1E7E52);
+  static const Color successTint = Color(0xFFE3F5EC);
   static const Color warning = Color(0xFFB26A00);
+  static const Color warningTint = Color(0xFFFFF3E0);
+
+  // Semantic status accents (Dark)
+  static const Color darkSuccess = Color(0xFF6DD5A0);
+  static const Color darkSuccessTint = Color(0xFF123324);
+  static const Color darkWarning = Color(0xFFFFB74D);
+  static const Color darkWarningTint = Color(0xFF33240E);
+}
+
+/// Theme-aware semantic colors exposed via `Theme.of(context).extension<AppSemanticColors>()`.
+@immutable
+class AppSemanticColors extends ThemeExtension<AppSemanticColors> {
+  const AppSemanticColors({
+    required this.success,
+    required this.successTint,
+    required this.warning,
+    required this.warningTint,
+  });
+
+  final Color success;
+  final Color successTint;
+  final Color warning;
+  final Color warningTint;
+
+  static const AppSemanticColors light = AppSemanticColors(
+    success: AppColors.success,
+    successTint: AppColors.successTint,
+    warning: AppColors.warning,
+    warningTint: AppColors.warningTint,
+  );
+
+  static const AppSemanticColors dark = AppSemanticColors(
+    success: AppColors.darkSuccess,
+    successTint: AppColors.darkSuccessTint,
+    warning: AppColors.darkWarning,
+    warningTint: AppColors.darkWarningTint,
+  );
+
+  @override
+  AppSemanticColors copyWith({
+    Color? success,
+    Color? successTint,
+    Color? warning,
+    Color? warningTint,
+  }) {
+    return AppSemanticColors(
+      success: success ?? this.success,
+      successTint: successTint ?? this.successTint,
+      warning: warning ?? this.warning,
+      warningTint: warningTint ?? this.warningTint,
+    );
+  }
+
+  @override
+  AppSemanticColors lerp(
+    covariant ThemeExtension<AppSemanticColors>? other,
+    double t,
+  ) {
+    if (other is! AppSemanticColors) return this;
+    return AppSemanticColors(
+      success: Color.lerp(success, other.success, t) ?? success,
+      successTint: Color.lerp(successTint, other.successTint, t) ?? successTint,
+      warning: Color.lerp(warning, other.warning, t) ?? warning,
+      warningTint: Color.lerp(warningTint, other.warningTint, t) ?? warningTint,
+    );
+  }
 }

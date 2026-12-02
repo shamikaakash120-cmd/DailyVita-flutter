@@ -1,0 +1,103 @@
+import 'package:flutter/material.dart';
+
+/// Validated text field with a persistent label above the input,
+/// filled surface styling, inline error text, and optional password toggle.
+class VitaTextField extends StatefulWidget {
+  const VitaTextField({
+    super.key,
+    required this.label,
+    this.controller,
+    this.hintText,
+    this.errorText,
+    this.validator,
+    this.keyboardType,
+    this.textInputAction,
+    this.prefixIcon,
+    this.isPassword = false,
+    this.enabled = true,
+    this.maxLines = 1,
+    this.onChanged,
+    this.semanticLabel,
+  });
+
+  final String label;
+  final TextEditingController? controller;
+  final String? hintText;
+  final String? errorText;
+  final String? Function(String?)? validator;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final IconData? prefixIcon;
+  final bool isPassword;
+  final bool enabled;
+  final int maxLines;
+  final ValueChanged<String>? onChanged;
+  final String? semanticLabel;
+
+  @override
+  State<VitaTextField> createState() => _VitaTextFieldState();
+}
+
+class _VitaTextFieldState extends State<VitaTextField> {
+  late bool _obscureText;
+
+  @override
+  void initState() {
+    super.initState();
+    _obscureText = widget.isPassword;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Semantics(
+      textField: true,
+      label: widget.semanticLabel ?? widget.label,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            widget.label,
+            style: theme.textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: colors.onSurface,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: widget.controller,
+            validator: widget.validator,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction,
+            obscureText: widget.isPassword ? _obscureText : false,
+            enabled: widget.enabled,
+            maxLines: widget.isPassword ? 1 : widget.maxLines,
+            onChanged: widget.onChanged,
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              errorText: widget.errorText,
+              prefixIcon:
+                  widget.prefixIcon != null ? Icon(widget.prefixIcon) : null,
+              suffixIcon: widget.isPassword
+                  ? IconButton(
+                      tooltip: _obscureText ? 'Show password' : 'Hide password',
+                      onPressed: () {
+                        setState(() => _obscureText = !_obscureText);
+                      },
+                      icon: Icon(
+                        _obscureText
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

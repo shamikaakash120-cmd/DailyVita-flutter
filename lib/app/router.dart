@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../presentation/auth/login_screen.dart';
 import '../presentation/dashboard/dashboard_screen.dart';
+import '../presentation/gallery/component_gallery_screen.dart';
 import '../presentation/habits/habits_screen.dart';
 import '../presentation/mood/mood_screen.dart';
 import '../presentation/nutrition/nutrition_screen.dart';
@@ -32,6 +33,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/mood',
         parentNavigatorKey: _rootNavigatorKey,
         builder: (context, state) => const MoodScreen(),
+      ),
+      GoRoute(
+        path: '/gallery',
+        parentNavigatorKey: _rootNavigatorKey,
+        builder: (context, state) => const ComponentGalleryScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
