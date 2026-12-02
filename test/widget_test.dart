@@ -68,6 +68,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Component Gallery'), findsOneWidget);
+    expect(find.bySemanticsLabel('Wellness score 72 of 100'), findsOneWidget);
+    expect(find.text('7 day streak'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Filled Primary'), 200);
     expect(find.text('Filled Primary'), findsOneWidget);
     expect(find.text('Outlined Secondary'), findsOneWidget);
     expect(find.text('Destructive Action'), findsOneWidget);

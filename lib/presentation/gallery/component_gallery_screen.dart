@@ -9,6 +9,8 @@ import '../../core/widgets/vita_chip.dart';
 import '../../core/widgets/vita_empty_state.dart';
 import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_loader.dart';
+import '../../core/widgets/vita_ring.dart';
+import '../../core/widgets/vita_streak_card.dart';
 import '../../core/widgets/vita_sync_chip.dart';
 import '../../core/widgets/vita_text_field.dart';
 import '../../data/sync/sync_service.dart';
@@ -63,6 +65,24 @@ class _ComponentGalleryScreenState
       body: ListView(
         padding: const EdgeInsets.all(AppConstants.pagePadding),
         children: [
+          _SectionTitle('VitaRing (0, 35, 72, 100)'),
+          VitaCard(
+            child: Wrap(
+              alignment: WrapAlignment.spaceEvenly,
+              spacing: 16,
+              runSpacing: 16,
+              children: const [
+                VitaRing(value: 0, size: 96, strokeWidth: 10, label: 'Start'),
+                VitaRing(value: 35, size: 96, strokeWidth: 10, label: 'Low'),
+                VitaRing(value: 72, size: 96, strokeWidth: 10, label: 'Good'),
+                VitaRing(value: 100, size: 96, strokeWidth: 10, label: 'Peak'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _SectionTitle('VitaStreakCard'),
+          const VitaStreakCard(currentStreak: 7, bestStreak: 14),
+          const SizedBox(height: 16),
           _SectionTitle('VitaSyncChip (Provider-driven)'),
           VitaCard(
             child: Column(
