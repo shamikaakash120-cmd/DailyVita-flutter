@@ -16,6 +16,7 @@ class VitaTextField extends StatefulWidget {
     this.isPassword = false,
     this.enabled = true,
     this.maxLines = 1,
+    this.maxLength,
     this.onChanged,
     this.semanticLabel,
   });
@@ -31,6 +32,7 @@ class VitaTextField extends StatefulWidget {
   final bool isPassword;
   final bool enabled;
   final int maxLines;
+  final int? maxLength;
   final ValueChanged<String>? onChanged;
   final String? semanticLabel;
 
@@ -75,6 +77,7 @@ class _VitaTextFieldState extends State<VitaTextField> {
             obscureText: widget.isPassword ? _obscureText : false,
             enabled: widget.enabled,
             maxLines: widget.isPassword ? 1 : widget.maxLines,
+            maxLength: widget.maxLength,
             onChanged: widget.onChanged,
             decoration: InputDecoration(
               hintText: widget.hintText,

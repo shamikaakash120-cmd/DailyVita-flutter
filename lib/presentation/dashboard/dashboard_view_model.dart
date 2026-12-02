@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/errors/result.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/local/app_database.dart';
+import '../../domain/entities/mood_level.dart';
 import '../../domain/services/wellness_score_service.dart';
 import '../../providers/app_providers.dart';
 
@@ -70,13 +71,7 @@ class DashboardViewModel {
     return '${h}h ${m}m';
   }
 
-  static String formatMoodLabel(int? score) {
-    if (score == null) return 'Not logged';
-    if (score <= 2) return 'Low';
-    if (score == 3) return 'Okay';
-    if (score == 4) return 'Good';
-    return 'Great';
-  }
+  static String formatMoodLabel(int? score) => MoodLevel.labelFor(score);
 
   static DashboardState buildState({
     required List<Meal> meals,

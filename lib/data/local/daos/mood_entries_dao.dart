@@ -53,6 +53,16 @@ class MoodEntriesDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  Future<void> restoreMoodEntry(String id, {DateTime? restoredAt}) {
+    return (update(moodEntries)..where((t) => t.id.equals(id))).write(
+      MoodEntriesCompanion(
+        isDeleted: const Value(false),
+        updatedAt: Value(restoredAt ?? DateTime.now()),
+        syncStatus: const Value(SyncStatus.pending),
+      ),
+    );
+  }
+
   Future<List<MoodEntry>> getPendingSync(String userId) {
     return (select(moodEntries)
           ..where(
