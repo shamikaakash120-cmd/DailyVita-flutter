@@ -49,12 +49,13 @@ void main() {
     expect(prefs.getString('daily_vita_theme_mode'), 'light');
   });
 
-  testWidgets('DailyVitaApp renders Dashboard on startup', (tester) async {
+  testWidgets('DailyVitaApp redirects signed-out users to LoginScreen',
+      (tester) async {
     await tester.pumpWidget(const ProviderScope(child: DailyVitaApp()));
     await tester.pumpAndSettle();
 
     expect(find.text('DailyVita'), findsOneWidget);
-    expect(find.text('Wellness Score'), findsOneWidget);
+    expect(find.text('Log in'), findsOneWidget);
   });
 
   testWidgets('ComponentGalleryScreen renders all core widgets',

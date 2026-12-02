@@ -39,6 +39,11 @@ class DashboardScreen extends ConsumerWidget {
             icon: const Icon(Icons.person_outline),
             onPressed: () => context.push('/profile'),
           ),
+          IconButton(
+            tooltip: 'Log out',
+            icon: const Icon(Icons.logout_outlined),
+            onPressed: () => ref.read(authNotifierProvider.notifier).logout(),
+          ),
         ],
       ),
       body: ListView(

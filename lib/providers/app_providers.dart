@@ -20,6 +20,7 @@ import '../data/remote/firestore_sleep_log_source.dart';
 import '../data/remote/firestore_water_log_source.dart';
 import '../data/remote/firestore_workout_exercise_source.dart';
 import '../data/remote/firestore_workout_source.dart';
+import '../data/repositories/auth_repository.dart';
 import '../data/repositories/goals_repository.dart';
 import '../data/repositories/habit_repository.dart';
 import '../data/repositories/hydration_repository.dart';
@@ -78,11 +79,21 @@ final firestoreProvider = Provider<FirebaseFirestore>((ref) {
   return FirebaseFirestore.instance;
 });
 
-final currentUserIdProvider = Provider<String?>((ref) {
+final StreamProvider<User?> authStateProvider = StreamProvider<User?>((ref) {
+  try {
+    return ref.watch(authRepositoryProvider).authStateChanges;
+  } catch (_) {
+    // Gracefully emits null in unit/widget tests where Firebase is not initialized.
+    return Stream<User?>.value(null);
+  }
+});
+
+final Provider<String?> currentUserIdProvider = Provider<String?>((ref) {
+  final authUser = ref.watch(authStateProvider).value;
+  if (authUser != null) return authUser.uid;
   try {
     return ref.watch(firebaseAuthProvider).currentUser?.uid;
   } catch (_) {
-    // Gracefully returns null in unit/widget tests where Firebase is not initialized.
     return null;
   }
 });
@@ -129,7 +140,7 @@ final syncStateProvider = NotifierProvider<SyncStateNotifier, SyncState>(
   SyncStateNotifier.new,
 );
 
-final syncServiceProvider = Provider<SyncService>((ref) {
+final Provider<SyncService> syncServiceProvider = Provider<SyncService>((ref) {
   final service = SyncService(
     database: ref.watch(appDatabaseProvider),
     workoutSource: ref.watch(firestoreWorkoutSourceProvider),
@@ -197,12 +208,115 @@ final habitRepositoryProvider = Provider<HabitRepository>((ref) {
   );
 });
 
-final goalsRepositoryProvider = Provider<GoalsRepository>((ref) {
+final Provider<GoalsRepository> goalsRepositoryProvider =
+    Provider<GoalsRepository>((ref) {
   return GoalsRepository(
     ref.watch(userGoalsDaoProvider),
     onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
   );
 });
+
+final Provider<AuthRepository> authRepositoryProvider =
+    Provider<AuthRepository>((ref) {
+  return AuthRepository(
+    ref.watch(firebaseAuthProvider),
+    ref.watch(goalsRepositoryProvider),
+    onLogout: () async {
+      await ref.read(syncServiceProvider).dispose();
+    },
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Auth ViewModel (AsyncNotifier)
+// ---------------------------------------------------------------------------
+
+enum AuthActionStatus {
+  idle,
+  loading,
+  success,
+  error,
+}
+
+class AuthNotifier extends AsyncNotifier<AuthActionStatus> {
+  @override
+  Future<AuthActionStatus> build() async => AuthActionStatus.idle;
+
+  Future<bool> login({
+    required String email,
+    required String password,
+  }) async {
+    state = const AsyncLoading();
+    final result = await ref.read(authRepositoryProvider).login(
+          email: email,
+          password: password,
+        );
+    return result.when(
+      success: (_) {
+        state = const AsyncData(AuthActionStatus.success);
+        return true;
+      },
+      failure: (error) {
+        state = AsyncError(error, StackTrace.current);
+        return false;
+      },
+    );
+  }
+
+  Future<bool> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    state = const AsyncLoading();
+    final result = await ref.read(authRepositoryProvider).register(
+          name: name,
+          email: email,
+          password: password,
+        );
+    return result.when(
+      success: (_) {
+        state = const AsyncData(AuthActionStatus.success);
+        return true;
+      },
+      failure: (error) {
+        state = AsyncError(error, StackTrace.current);
+        return false;
+      },
+    );
+  }
+
+  Future<bool> sendPasswordReset(String email) async {
+    state = const AsyncLoading();
+    final result = await ref.read(authRepositoryProvider).sendPasswordReset(email);
+    return result.when(
+      success: (_) {
+        state = const AsyncData(AuthActionStatus.success);
+        return true;
+      },
+      failure: (error) {
+        state = AsyncError(error, StackTrace.current);
+        return false;
+      },
+    );
+  }
+
+  Future<void> logout() async {
+    state = const AsyncLoading();
+    final result = await ref.read(authRepositoryProvider).logout();
+    result.when(
+      success: (_) {
+        state = const AsyncData(AuthActionStatus.idle);
+      },
+      failure: (error) {
+        state = AsyncError(error, StackTrace.current);
+      },
+    );
+  }
+}
+
+final authNotifierProvider =
+    AsyncNotifierProvider<AuthNotifier, AuthActionStatus>(AuthNotifier.new);
 
 // ---------------------------------------------------------------------------
 // Domain Services & Theme
