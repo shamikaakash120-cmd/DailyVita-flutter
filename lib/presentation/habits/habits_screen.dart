@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_card.dart';
 
 /// Habits & Hydration tab for water, sleep, and daily streaks.
@@ -13,7 +14,7 @@ class HabitsScreen extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Habits')),
+      appBar: const DailyVitaAppBar(title: 'Habits'),
       body: Padding(
         padding: const EdgeInsets.all(AppConstants.pagePadding),
         child: VitaCard(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_card.dart';
 import '../../domain/entities/wellness_snapshot.dart';
 import '../../providers/app_providers.dart';
@@ -31,21 +32,7 @@ class DashboardScreen extends ConsumerWidget {
     final score = scoreService.calculateScore(sampleSnapshot);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppConstants.appName),
-        actions: [
-          IconButton(
-            tooltip: 'Profile & Settings',
-            icon: const Icon(Icons.person_outline),
-            onPressed: () => context.push('/profile'),
-          ),
-          IconButton(
-            tooltip: 'Log out',
-            icon: const Icon(Icons.logout_outlined),
-            onPressed: () => ref.read(authNotifierProvider.notifier).logout(),
-          ),
-        ],
-      ),
+      appBar: const DailyVitaAppBar(title: AppConstants.appName),
       body: ListView(
         padding: const EdgeInsets.all(AppConstants.pagePadding),
         children: [

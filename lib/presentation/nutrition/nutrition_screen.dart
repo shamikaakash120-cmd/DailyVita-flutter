@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_card.dart';
 
 /// Nutrition tab for daily meals and calorie tracking.
@@ -13,7 +14,7 @@ class NutritionScreen extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Food')),
+      appBar: const DailyVitaAppBar(title: 'Nutrition Log'),
       body: Padding(
         padding: const EdgeInsets.all(AppConstants.pagePadding),
         child: VitaCard(

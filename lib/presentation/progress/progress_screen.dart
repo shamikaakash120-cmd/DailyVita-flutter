@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_card.dart';
 
 /// Progress tab for trends, personal bests, and earned badges.
@@ -13,7 +14,7 @@ class ProgressScreen extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Progress')),
+      appBar: const DailyVitaAppBar(title: 'Progress'),
       body: Padding(
         padding: const EdgeInsets.all(AppConstants.pagePadding),
         child: VitaCard(

@@ -8,14 +8,23 @@ import '../presentation/dashboard/dashboard_screen.dart';
 import '../presentation/gallery/component_gallery_screen.dart';
 import '../presentation/habits/habits_screen.dart';
 import '../presentation/mood/mood_screen.dart';
+import '../presentation/nutrition/meal_form_screen.dart';
 import '../presentation/nutrition/nutrition_screen.dart';
 import '../presentation/profile/profile_screen.dart';
 import '../presentation/progress/progress_screen.dart';
-import '../presentation/shell/main_shell_screen.dart';
+import '../presentation/shell/auth_splash_screen.dart';
+import '../presentation/shell/main_shell.dart';
+import '../presentation/shell/not_found_screen.dart';
+import '../presentation/workouts/workout_form_screen.dart';
 import '../presentation/workouts/workouts_screen.dart';
 import '../providers/app_providers.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
+final _homeBranchKey = GlobalKey<NavigatorState>();
+final _trainBranchKey = GlobalKey<NavigatorState>();
+final _foodBranchKey = GlobalKey<NavigatorState>();
+final _habitsBranchKey = GlobalKey<NavigatorState>();
+final _progressBranchKey = GlobalKey<NavigatorState>();
 
 class _AuthRouterRefresh extends ChangeNotifier {
   _AuthRouterRefresh(Ref ref) {
@@ -24,6 +33,44 @@ class _AuthRouterRefresh extends ChangeNotifier {
       (_, _) => notifyListeners(),
     );
   }
+}
+
+CustomTransitionPage<void> _fadePage({
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 180),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      return FadeTransition(opacity: animation, child: child);
+    },
+  );
+}
+
+CustomTransitionPage<void> _slideUpPage({
+  required GoRouterState state,
+  required Widget child,
+}) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 240),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      return SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.10),
+          end: Offset.zero,
+        ).animate(curved),
+        child: FadeTransition(opacity: curved, child: child),
+      );
+    },
+  );
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -35,19 +82,31 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/home',
     refreshListenable: refreshListenable,
     redirect: (context, state) {
-      final isSignedIn = ref.read(authStateProvider).value != null;
+      final authAsync = ref.read(authStateProvider);
       final location = state.matchedLocation;
+
+      if (authAsync.isLoading) {
+        return location == '/splash' ? null : '/splash';
+      }
+
+      final isSignedIn = authAsync.value != null;
       final isAuthRoute = location == '/login' || location == '/register';
 
       if (!isSignedIn && !isAuthRoute) {
         return '/login';
       }
-      if (isSignedIn && isAuthRoute) {
+      if (isSignedIn && (isAuthRoute || location == '/splash')) {
         return '/home';
       }
       return null;
     },
+    errorBuilder: (context, state) =>
+        NotFoundScreen(location: state.uri.toString()),
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (context, state) => const AuthSplashScreen(),
+      ),
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
@@ -59,60 +118,121 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const ProfileScreen(),
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: const ProfileScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/workouts/new',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: const WorkoutFormScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/workouts/:id/edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: WorkoutFormScreen(workoutId: state.pathParameters['id']),
+        ),
+      ),
+      GoRoute(
+        path: '/meals/new',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: const MealFormScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/meals/:id/edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: MealFormScreen(mealId: state.pathParameters['id']),
+        ),
       ),
       GoRoute(
         path: '/mood',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const MoodScreen(),
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: const MoodScreen(),
+        ),
       ),
       GoRoute(
         path: '/gallery',
         parentNavigatorKey: _rootNavigatorKey,
-        builder: (context, state) => const ComponentGalleryScreen(),
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: const ComponentGalleryScreen(),
+        ),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return MainShellScreen(navigationShell: navigationShell);
+          return MainShell(navigationShell: navigationShell);
         },
         branches: [
           StatefulShellBranch(
+            navigatorKey: _homeBranchKey,
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (context, state) => const DashboardScreen(),
+                pageBuilder: (context, state) => _fadePage(
+                  state: state,
+                  child: const DashboardScreen(),
+                ),
               ),
             ],
           ),
           StatefulShellBranch(
+            navigatorKey: _trainBranchKey,
             routes: [
               GoRoute(
                 path: '/train',
-                builder: (context, state) => const WorkoutsScreen(),
+                pageBuilder: (context, state) => _fadePage(
+                  state: state,
+                  child: const WorkoutsScreen(),
+                ),
               ),
             ],
           ),
           StatefulShellBranch(
+            navigatorKey: _foodBranchKey,
             routes: [
               GoRoute(
                 path: '/food',
-                builder: (context, state) => const NutritionScreen(),
+                pageBuilder: (context, state) => _fadePage(
+                  state: state,
+                  child: const NutritionScreen(),
+                ),
               ),
             ],
           ),
           StatefulShellBranch(
+            navigatorKey: _habitsBranchKey,
             routes: [
               GoRoute(
                 path: '/habits',
-                builder: (context, state) => const HabitsScreen(),
+                pageBuilder: (context, state) => _fadePage(
+                  state: state,
+                  child: const HabitsScreen(),
+                ),
               ),
             ],
           ),
           StatefulShellBranch(
+            navigatorKey: _progressBranchKey,
             routes: [
               GoRoute(
                 path: '/progress',
-                builder: (context, state) => const ProgressScreen(),
+                pageBuilder: (context, state) => _fadePage(
+                  state: state,
+                  child: const ProgressScreen(),
+                ),
               ),
             ],
           ),

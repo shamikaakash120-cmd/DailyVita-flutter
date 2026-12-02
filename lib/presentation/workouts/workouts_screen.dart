@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_card.dart';
 
 /// Training tab displaying logged workouts and quick-add entry point.
@@ -13,7 +14,7 @@ class WorkoutsScreen extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Train')),
+      appBar: const DailyVitaAppBar(title: 'Workout Log'),
       body: Padding(
         padding: const EdgeInsets.all(AppConstants.pagePadding),
         child: VitaCard(

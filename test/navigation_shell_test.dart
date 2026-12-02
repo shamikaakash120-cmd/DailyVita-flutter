@@ -1,0 +1,111 @@
+import 'package:daily_vita/app/app.dart';
+import 'package:daily_vita/data/repositories/auth_repository.dart';
+import 'package:daily_vita/data/sync/sync_service.dart';
+import 'package:daily_vita/providers/app_providers.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+class MockAuthRepository extends Mock implements AuthRepository {}
+
+class MockSyncService extends Mock implements SyncService {}
+
+class MockUser extends Mock implements User {}
+
+void main() {
+  late MockAuthRepository mockAuthRepo;
+  late MockSyncService mockSyncService;
+  late MockUser mockUser;
+
+  setUp(() {
+    mockAuthRepo = MockAuthRepository();
+    mockSyncService = MockSyncService();
+    mockUser = MockUser();
+
+    when(() => mockUser.uid).thenReturn('u-nav-1');
+    when(() => mockUser.displayName).thenReturn('Alex Morgan');
+    when(() => mockUser.email).thenReturn('alex@dailyvita.app');
+
+    when(() => mockSyncService.syncNow()).thenAnswer((_) async {});
+    when(() => mockSyncService.dispose()).thenAnswer((_) async {});
+    when(() => mockSyncService.state).thenReturn(const SyncState());
+  });
+
+  Widget buildApp({required User? user}) {
+    when(() => mockAuthRepo.authStateChanges)
+        .thenAnswer((_) => Stream<User?>.value(user));
+    when(() => mockAuthRepo.currentUser).thenReturn(user);
+
+    return ProviderScope(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(mockAuthRepo),
+        syncServiceProvider.overrideWithValue(mockSyncService),
+        currentUserIdProvider.overrideWithValue(user?.uid),
+      ],
+      child: const DailyVitaApp(),
+    );
+  }
+
+  testWidgets('signed-out user is redirected to /login', (tester) async {
+    await tester.pumpWidget(buildApp(user: null));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Log in'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('5 bottom navigation tabs render with expected labels',
+      (tester) async {
+    await tester.pumpWidget(buildApp(user: mockUser));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Train'), findsOneWidget);
+    expect(find.text('Food'), findsOneWidget);
+    expect(find.text('Habits'), findsOneWidget);
+    expect(find.text('Progress'), findsOneWidget);
+  });
+
+  testWidgets('tapping a tab shows its screen', (tester) async {
+    await tester.pumpWidget(buildApp(user: mockUser));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Train'));
+    await tester.pumpAndSettle();
+    expect(find.text('Workout Log'), findsOneWidget);
+
+    await tester.tap(find.text('Food'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nutrition Log'), findsOneWidget);
+  });
+
+  testWidgets('tapping the avatar opens /profile', (tester) async {
+    await tester.pumpWidget(buildApp(user: mockUser));
+    await tester.pumpAndSettle();
+
+    expect(find.text('A'), findsOneWidget);
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Profile & Settings'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('Android back on non-home tab returns to Home first',
+      (tester) async {
+    await tester.pumpWidget(buildApp(user: mockUser));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Train'));
+    await tester.pumpAndSettle();
+    expect(find.text('Workout Log'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wellness Score'), findsOneWidget);
+  });
+}
