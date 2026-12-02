@@ -144,7 +144,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) => _slideUpPage(
           state: state,
-          child: const MealFormScreen(),
+          child: MealFormScreen(
+            initialDate: state.extra as DateTime?,
+          ),
         ),
       ),
       GoRoute(

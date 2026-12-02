@@ -3,6 +3,7 @@ import 'package:daily_vita/data/repositories/auth_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
 import 'package:daily_vita/domain/services/wellness_score_service.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
+import 'package:daily_vita/presentation/nutrition/nutrition_view_model.dart';
 import 'package:daily_vita/presentation/workouts/workout_list_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
 import 'package:daily_vita/providers/wellness_providers.dart';
@@ -53,6 +54,15 @@ void main() {
         ),
         workoutListProvider.overrideWith(
           (_) => Stream.value(const <WorkoutListItem>[]),
+        ),
+        nutritionDayProvider.overrideWith(
+          (_) => Stream.value(
+            NutritionViewModel.buildState(
+              selectedDate: DateTime(2026, 12, 2),
+              meals: const [],
+              goals: null,
+            ),
+          ),
         ),
         dashboardStateProvider.overrideWith(
           (_) => Stream.value(
@@ -107,7 +117,7 @@ void main() {
 
     await tester.tap(find.text('Food'));
     await tester.pumpAndSettle();
-    expect(find.text('Nutrition Log'), findsOneWidget);
+    expect(find.text('Nutrition'), findsOneWidget);
   });
 
   testWidgets('tapping the avatar opens /profile', (tester) async {

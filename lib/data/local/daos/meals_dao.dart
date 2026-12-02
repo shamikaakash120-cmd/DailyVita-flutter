@@ -52,6 +52,16 @@ class MealsDao extends DatabaseAccessor<AppDatabase> with _$MealsDaoMixin {
     );
   }
 
+  Future<void> restoreMeal(String id, {DateTime? restoredAt}) {
+    return (update(meals)..where((t) => t.id.equals(id))).write(
+      MealsCompanion(
+        isDeleted: const Value(false),
+        updatedAt: Value(restoredAt ?? DateTime.now()),
+        syncStatus: const Value(SyncStatus.pending),
+      ),
+    );
+  }
+
   Future<List<Meal>> getPendingSync(String userId) {
     return (select(meals)
           ..where(

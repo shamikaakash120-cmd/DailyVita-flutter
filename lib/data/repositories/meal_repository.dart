@@ -33,6 +33,10 @@ class MealRepository {
     );
   }
 
+  Future<Meal?> getMealById(String mealId) {
+    return _mealsDao.getById(mealId);
+  }
+
   Future<Result<String>> addMeal({
     required String userId,
     required String name,
@@ -112,6 +116,14 @@ class MealRepository {
       write: () => _mealsDao.softDeleteMeal(mealId),
       onSyncTrigger: _onSyncRequested,
       errorMessage: 'Unable to delete meal locally.',
+    );
+  }
+
+  Future<Result<void>> restoreMeal(String mealId) {
+    return guardLocalWrite(
+      write: () => _mealsDao.restoreMeal(mealId),
+      onSyncTrigger: _onSyncRequested,
+      errorMessage: 'Unable to restore meal locally.',
     );
   }
 }

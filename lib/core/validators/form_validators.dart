@@ -151,4 +151,51 @@ class FormValidators {
     }
     return null;
   }
+
+  static String? mealName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Meal name is required';
+    }
+    final length = value.trim().length;
+    if (length < 2 || length > 60) {
+      return 'Meal name must be between 2 and 60 characters';
+    }
+    return null;
+  }
+
+  static String? mealCalories(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Enter a value between 1 and 5000';
+    }
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 1 || parsed > 5000) {
+      return 'Enter a value between 1 and 5000';
+    }
+    return null;
+  }
+
+  static String? mealMacroG(String? value, {String label = 'Value'}) {
+    if (value == null || value.trim().isEmpty) {
+      return null;
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 0 || parsed > 1000) {
+      return '$label must be between 0 and 1000 g';
+    }
+    return null;
+  }
+
+  static String? mealNotes(String? value) {
+    if (value != null && value.trim().length > 300) {
+      return 'Notes cannot exceed 300 characters';
+    }
+    return null;
+  }
+
+  static String? notInFuture(DateTime dateTime, {DateTime? now}) {
+    if (dateTime.isAfter(now ?? DateTime.now())) {
+      return 'Date and time cannot be in the future';
+    }
+    return null;
+  }
 }
