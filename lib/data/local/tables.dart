@@ -1,47 +1,88 @@
 import 'package:drift/drift.dart';
 
-/// Offline-first sync columns included on every health record table.
+import '../../domain/entities/sync_metadata.dart';
+
+/// Supported workout categories.
+enum WorkoutType {
+  strength,
+  cardio,
+  home,
+}
+
+/// Supported meal slots.
+enum MealType {
+  breakfast,
+  lunch,
+  dinner,
+  snack,
+}
+
+/// Offline-first sync columns included on every local table.
 mixin SyncColumns on Table {
   TextColumn get id => text()();
   TextColumn get userId => text()();
   DateTimeColumn get createdAt => dateTime()();
   DateTimeColumn get updatedAt => dateTime()();
   BoolColumn get isDeleted => boolean().withDefault(const Constant(false))();
-  TextColumn get syncStatus => text().withDefault(const Constant('pending'))();
+  TextColumn get syncStatus =>
+      textEnum<SyncStatus>().withDefault(Constant(SyncStatus.pending.name))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
 
 class Workouts extends Table with SyncColumns {
-  TextColumn get title => text()();
-  TextColumn get category => text()();
-  IntColumn get durationMinutes => integer()();
-  IntColumn get caloriesBurned => integer()();
-  DateTimeColumn get performedAt => dateTime()();
+  TextColumn get name => text()();
+  TextColumn get type => textEnum<WorkoutType>()();
+  IntColumn get durationMin => integer()();
   TextColumn get notes => text().nullable()();
+  DateTimeColumn get performedAt => dateTime()();
+}
+
+class WorkoutExercises extends Table with SyncColumns {
+  TextColumn get workoutId => text()();
+  TextColumn get name => text()();
+  IntColumn get sets => integer()();
+  IntColumn get reps => integer()();
+  RealColumn get weightKg => real().withDefault(const Constant(0))();
+  IntColumn get orderIndex => integer().withDefault(const Constant(0))();
 }
 
 class Meals extends Table with SyncColumns {
   TextColumn get name => text()();
-  TextColumn get mealType => text()();
+  TextColumn get mealType => textEnum<MealType>()();
   IntColumn get calories => integer()();
-  RealColumn get proteinGrams => real().withDefault(const Constant(0))();
-  RealColumn get carbsGrams => real().withDefault(const Constant(0))();
-  RealColumn get fatGrams => real().withDefault(const Constant(0))();
+  RealColumn get proteinG => real().withDefault(const Constant(0))();
+  RealColumn get carbsG => real().withDefault(const Constant(0))();
+  RealColumn get fatG => real().withDefault(const Constant(0))();
+  TextColumn get notes => text().nullable()();
   DateTimeColumn get loggedAt => dateTime()();
 }
 
-class HabitLogs extends Table with SyncColumns {
-  DateTimeColumn get date => dateTime()();
-  IntColumn get waterMl => integer().withDefault(const Constant(0))();
-  RealColumn get sleepHours => real().withDefault(const Constant(0))();
-  IntColumn get steps => integer().withDefault(const Constant(0))();
+class WaterLogs extends Table with SyncColumns {
+  IntColumn get glasses => integer()();
+  DateTimeColumn get loggedAt => dateTime()();
+}
+
+class SleepLogs extends Table with SyncColumns {
+  RealColumn get hours => real()();
+  DateTimeColumn get loggedAt => dateTime()();
 }
 
 class MoodEntries extends Table with SyncColumns {
-  IntColumn get score => integer()();
-  TextColumn get tags => text().withDefault(const Constant(''))();
+  IntColumn get mood => integer()();
+  IntColumn get energy => integer()();
   TextColumn get note => text().nullable()();
   DateTimeColumn get loggedAt => dateTime()();
+}
+
+class HabitCompletions extends Table with SyncColumns {
+  TextColumn get habitKey => text()();
+  DateTimeColumn get date => dateTime()();
+}
+
+class UserGoals extends Table with SyncColumns {
+  IntColumn get calorieGoal => integer()();
+  IntColumn get waterGoal => integer()();
+  RealColumn get sleepGoal => real()();
 }

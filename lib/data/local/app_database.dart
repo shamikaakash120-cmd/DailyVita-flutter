@@ -6,6 +6,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../domain/entities/sync_metadata.dart';
+import 'daos/habits_dao.dart';
+import 'daos/meals_dao.dart';
+import 'daos/mood_entries_dao.dart';
+import 'daos/sleep_logs_dao.dart';
+import 'daos/user_goals_dao.dart';
+import 'daos/water_logs_dao.dart';
 import 'daos/workout_dao.dart';
 import 'tables.dart';
 
@@ -13,8 +20,25 @@ part 'app_database.g.dart';
 
 /// Primary offline-first SQLite database powered by Drift.
 @DriftDatabase(
-  tables: [Workouts, Meals, HabitLogs, MoodEntries],
-  daos: [WorkoutDao],
+  tables: [
+    Workouts,
+    WorkoutExercises,
+    Meals,
+    WaterLogs,
+    SleepLogs,
+    MoodEntries,
+    HabitCompletions,
+    UserGoals,
+  ],
+  daos: [
+    WorkoutDao,
+    MealsDao,
+    WaterLogsDao,
+    SleepLogsDao,
+    MoodEntriesDao,
+    HabitsDao,
+    UserGoalsDao,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
