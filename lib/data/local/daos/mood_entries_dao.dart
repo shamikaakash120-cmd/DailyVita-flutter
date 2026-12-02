@@ -63,9 +63,31 @@ class MoodEntriesDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
+  Future<List<MoodEntry>> getUnsynced(String userId) {
+    return (select(moodEntries)
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                (t.syncStatus.equalsValue(SyncStatus.pending) |
+                    t.syncStatus.equalsValue(SyncStatus.failed)),
+          ))
+        .get();
+  }
+
+  Future<MoodEntry?> getById(String id) {
+    return (select(moodEntries)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
   Future<void> markSynced(String id) {
     return (update(moodEntries)..where((t) => t.id.equals(id))).write(
       const MoodEntriesCompanion(syncStatus: Value(SyncStatus.synced)),
+    );
+  }
+
+  Future<void> markFailed(String id) {
+    return (update(moodEntries)..where((t) => t.id.equals(id))).write(
+      const MoodEntriesCompanion(syncStatus: Value(SyncStatus.failed)),
     );
   }
 }

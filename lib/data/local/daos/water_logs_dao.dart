@@ -63,9 +63,30 @@ class WaterLogsDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
+  Future<List<WaterLog>> getUnsynced(String userId) {
+    return (select(waterLogs)
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                (t.syncStatus.equalsValue(SyncStatus.pending) |
+                    t.syncStatus.equalsValue(SyncStatus.failed)),
+          ))
+        .get();
+  }
+
+  Future<WaterLog?> getById(String id) {
+    return (select(waterLogs)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
   Future<void> markSynced(String id) {
     return (update(waterLogs)..where((t) => t.id.equals(id))).write(
       const WaterLogsCompanion(syncStatus: Value(SyncStatus.synced)),
+    );
+  }
+
+  Future<void> markFailed(String id) {
+    return (update(waterLogs)..where((t) => t.id.equals(id))).write(
+      const WaterLogsCompanion(syncStatus: Value(SyncStatus.failed)),
     );
   }
 }

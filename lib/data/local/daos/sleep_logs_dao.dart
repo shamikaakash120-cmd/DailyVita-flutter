@@ -63,9 +63,30 @@ class SleepLogsDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
+  Future<List<SleepLog>> getUnsynced(String userId) {
+    return (select(sleepLogs)
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                (t.syncStatus.equalsValue(SyncStatus.pending) |
+                    t.syncStatus.equalsValue(SyncStatus.failed)),
+          ))
+        .get();
+  }
+
+  Future<SleepLog?> getById(String id) {
+    return (select(sleepLogs)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
   Future<void> markSynced(String id) {
     return (update(sleepLogs)..where((t) => t.id.equals(id))).write(
       const SleepLogsCompanion(syncStatus: Value(SyncStatus.synced)),
+    );
+  }
+
+  Future<void> markFailed(String id) {
+    return (update(sleepLogs)..where((t) => t.id.equals(id))).write(
+      const SleepLogsCompanion(syncStatus: Value(SyncStatus.failed)),
     );
   }
 }

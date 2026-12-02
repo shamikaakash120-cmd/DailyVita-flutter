@@ -62,9 +62,31 @@ class HabitsDao extends DatabaseAccessor<AppDatabase> with _$HabitsDaoMixin {
         .get();
   }
 
+  Future<List<HabitCompletion>> getUnsynced(String userId) {
+    return (select(habitCompletions)
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                (t.syncStatus.equalsValue(SyncStatus.pending) |
+                    t.syncStatus.equalsValue(SyncStatus.failed)),
+          ))
+        .get();
+  }
+
+  Future<HabitCompletion?> getById(String id) {
+    return (select(habitCompletions)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
   Future<void> markSynced(String id) {
     return (update(habitCompletions)..where((t) => t.id.equals(id))).write(
       const HabitCompletionsCompanion(syncStatus: Value(SyncStatus.synced)),
+    );
+  }
+
+  Future<void> markFailed(String id) {
+    return (update(habitCompletions)..where((t) => t.id.equals(id))).write(
+      const HabitCompletionsCompanion(syncStatus: Value(SyncStatus.failed)),
     );
   }
 }

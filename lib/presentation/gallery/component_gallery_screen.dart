@@ -11,6 +11,7 @@ import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_loader.dart';
 import '../../core/widgets/vita_sync_chip.dart';
 import '../../core/widgets/vita_text_field.dart';
+import '../../data/sync/sync_service.dart';
 import '../../providers/app_providers.dart';
 
 /// Temporary gallery screen to preview all DailyVita core widgets in light/dark mode.
@@ -75,35 +76,46 @@ class _ComponentGalleryScreenState
                   children: [
                     VitaChip(
                       label: 'Synced',
-                      selected: ref.watch(syncStatusProvider).status ==
-                          SyncStateStatus.synced,
+                      selected: ref.watch(syncStateProvider).status ==
+                              SyncStatusPhase.idle &&
+                          ref.watch(syncStateProvider).pendingCount == 0,
                       onSelected: (_) => ref
-                          .read(syncStatusProvider.notifier)
-                          .setStatus(SyncStateStatus.synced, pendingCount: 0),
+                          .read(syncStateProvider.notifier)
+                          .update(const SyncState(status: SyncStatusPhase.idle)),
                     ),
                     VitaChip(
                       label: 'Syncing',
-                      selected: ref.watch(syncStatusProvider).status ==
-                          SyncStateStatus.syncing,
+                      selected: ref.watch(syncStateProvider).status ==
+                          SyncStatusPhase.syncing,
                       onSelected: (_) => ref
-                          .read(syncStatusProvider.notifier)
-                          .setStatus(SyncStateStatus.syncing),
+                          .read(syncStateProvider.notifier)
+                          .update(
+                            const SyncState(status: SyncStatusPhase.syncing),
+                          ),
                     ),
                     VitaChip(
                       label: 'Offline',
-                      selected: ref.watch(syncStatusProvider).status ==
-                          SyncStateStatus.offline,
+                      selected: ref.watch(syncStateProvider).status ==
+                          SyncStatusPhase.offline,
                       onSelected: (_) => ref
-                          .read(syncStatusProvider.notifier)
-                          .setStatus(SyncStateStatus.offline),
+                          .read(syncStateProvider.notifier)
+                          .update(
+                            const SyncState(status: SyncStatusPhase.offline),
+                          ),
                     ),
                     VitaChip(
                       label: 'Pending (3)',
-                      selected: ref.watch(syncStatusProvider).status ==
-                          SyncStateStatus.pending,
+                      selected: ref.watch(syncStateProvider).status ==
+                              SyncStatusPhase.idle &&
+                          ref.watch(syncStateProvider).pendingCount > 0,
                       onSelected: (_) => ref
-                          .read(syncStatusProvider.notifier)
-                          .setStatus(SyncStateStatus.pending, pendingCount: 3),
+                          .read(syncStateProvider.notifier)
+                          .update(
+                            const SyncState(
+                              status: SyncStatusPhase.idle,
+                              pendingCount: 3,
+                            ),
+                          ),
                     ),
                   ],
                 ),

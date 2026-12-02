@@ -62,9 +62,30 @@ class MealsDao extends DatabaseAccessor<AppDatabase> with _$MealsDaoMixin {
         .get();
   }
 
+  Future<List<Meal>> getUnsynced(String userId) {
+    return (select(meals)
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                (t.syncStatus.equalsValue(SyncStatus.pending) |
+                    t.syncStatus.equalsValue(SyncStatus.failed)),
+          ))
+        .get();
+  }
+
+  Future<Meal?> getById(String id) {
+    return (select(meals)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
   Future<void> markSynced(String id) {
     return (update(meals)..where((t) => t.id.equals(id))).write(
       const MealsCompanion(syncStatus: Value(SyncStatus.synced)),
+    );
+  }
+
+  Future<void> markFailed(String id) {
+    return (update(meals)..where((t) => t.id.equals(id))).write(
+      const MealsCompanion(syncStatus: Value(SyncStatus.failed)),
     );
   }
 }

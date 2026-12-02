@@ -48,9 +48,30 @@ class UserGoalsDao extends DatabaseAccessor<AppDatabase>
         .get();
   }
 
+  Future<List<UserGoal>> getUnsynced(String userId) {
+    return (select(userGoals)
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                (t.syncStatus.equalsValue(SyncStatus.pending) |
+                    t.syncStatus.equalsValue(SyncStatus.failed)),
+          ))
+        .get();
+  }
+
+  Future<UserGoal?> getById(String id) {
+    return (select(userGoals)..where((t) => t.id.equals(id))).getSingleOrNull();
+  }
+
   Future<void> markSynced(String id) {
     return (update(userGoals)..where((t) => t.id.equals(id))).write(
       const UserGoalsCompanion(syncStatus: Value(SyncStatus.synced)),
+    );
+  }
+
+  Future<void> markFailed(String id) {
+    return (update(userGoals)..where((t) => t.id.equals(id))).write(
+      const UserGoalsCompanion(syncStatus: Value(SyncStatus.failed)),
     );
   }
 }

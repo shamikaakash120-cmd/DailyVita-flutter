@@ -1,12 +1,31 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/local/app_database.dart';
+import '../data/local/daos/habits_dao.dart';
+import '../data/local/daos/meals_dao.dart';
+import '../data/local/daos/mood_entries_dao.dart';
+import '../data/local/daos/sleep_logs_dao.dart';
+import '../data/local/daos/user_goals_dao.dart';
+import '../data/local/daos/water_logs_dao.dart';
+import '../data/local/daos/workout_dao.dart';
+import '../data/remote/firestore_goals_source.dart';
+import '../data/remote/firestore_habit_completion_source.dart';
+import '../data/remote/firestore_meal_source.dart';
+import '../data/remote/firestore_mood_entry_source.dart';
+import '../data/remote/firestore_sleep_log_source.dart';
+import '../data/remote/firestore_water_log_source.dart';
+import '../data/remote/firestore_workout_exercise_source.dart';
 import '../data/remote/firestore_workout_source.dart';
+import '../data/repositories/goals_repository.dart';
+import '../data/repositories/habit_repository.dart';
+import '../data/repositories/hydration_repository.dart';
+import '../data/repositories/meal_repository.dart';
+import '../data/repositories/mood_repository.dart';
+import '../data/repositories/sleep_repository.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/sync/sync_service.dart';
 import '../domain/services/wellness_score_service.dart';
@@ -15,11 +34,41 @@ import '../domain/services/wellness_score_service.dart';
 /// isolated when SharedPreferences is not explicitly overridden.
 final sharedPreferencesProvider = Provider<SharedPreferences?>((ref) => null);
 
+// ---------------------------------------------------------------------------
+// Core Database & DAOs
+// ---------------------------------------------------------------------------
+
 final appDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
   ref.onDispose(db.close);
   return db;
 });
+
+final workoutDaoProvider = Provider<WorkoutDao>(
+  (ref) => ref.watch(appDatabaseProvider).workoutDao,
+);
+final mealsDaoProvider = Provider<MealsDao>(
+  (ref) => ref.watch(appDatabaseProvider).mealsDao,
+);
+final waterLogsDaoProvider = Provider<WaterLogsDao>(
+  (ref) => ref.watch(appDatabaseProvider).waterLogsDao,
+);
+final sleepLogsDaoProvider = Provider<SleepLogsDao>(
+  (ref) => ref.watch(appDatabaseProvider).sleepLogsDao,
+);
+final moodEntriesDaoProvider = Provider<MoodEntriesDao>(
+  (ref) => ref.watch(appDatabaseProvider).moodEntriesDao,
+);
+final habitsDaoProvider = Provider<HabitsDao>(
+  (ref) => ref.watch(appDatabaseProvider).habitsDao,
+);
+final userGoalsDaoProvider = Provider<UserGoalsDao>(
+  (ref) => ref.watch(appDatabaseProvider).userGoalsDao,
+);
+
+// ---------------------------------------------------------------------------
+// Firebase & Remote Sources
+// ---------------------------------------------------------------------------
 
 final firebaseAuthProvider = Provider<FirebaseAuth>((ref) {
   return FirebaseAuth.instance;
@@ -29,16 +78,135 @@ final firestoreProvider = Provider<FirebaseFirestore>((ref) {
   return FirebaseFirestore.instance;
 });
 
-final workoutRepositoryProvider = Provider<WorkoutRepository>((ref) {
-  final db = ref.watch(appDatabaseProvider);
-  return WorkoutRepository(db.workoutDao);
+final currentUserIdProvider = Provider<String?>((ref) {
+  try {
+    return ref.watch(firebaseAuthProvider).currentUser?.uid;
+  } catch (_) {
+    // Gracefully returns null in unit/widget tests where Firebase is not initialized.
+    return null;
+  }
 });
 
+final firestoreWorkoutSourceProvider = Provider<FirestoreWorkoutSource>(
+  (ref) => FirestoreWorkoutSource(ref.watch(firestoreProvider)),
+);
+final firestoreWorkoutExerciseSourceProvider =
+    Provider<FirestoreWorkoutExerciseSource>(
+  (ref) => FirestoreWorkoutExerciseSource(ref.watch(firestoreProvider)),
+);
+final firestoreMealSourceProvider = Provider<FirestoreMealSource>(
+  (ref) => FirestoreMealSource(ref.watch(firestoreProvider)),
+);
+final firestoreWaterLogSourceProvider = Provider<FirestoreWaterLogSource>(
+  (ref) => FirestoreWaterLogSource(ref.watch(firestoreProvider)),
+);
+final firestoreSleepLogSourceProvider = Provider<FirestoreSleepLogSource>(
+  (ref) => FirestoreSleepLogSource(ref.watch(firestoreProvider)),
+);
+final firestoreMoodEntrySourceProvider = Provider<FirestoreMoodEntrySource>(
+  (ref) => FirestoreMoodEntrySource(ref.watch(firestoreProvider)),
+);
+final firestoreHabitCompletionSourceProvider =
+    Provider<FirestoreHabitCompletionSource>(
+  (ref) => FirestoreHabitCompletionSource(ref.watch(firestoreProvider)),
+);
+final firestoreGoalsSourceProvider = Provider<FirestoreGoalsSource>(
+  (ref) => FirestoreGoalsSource(ref.watch(firestoreProvider)),
+);
+
+// ---------------------------------------------------------------------------
+// SyncState & SyncService
+// ---------------------------------------------------------------------------
+
+class SyncStateNotifier extends Notifier<SyncState> {
+  @override
+  SyncState build() => const SyncState();
+
+  void update(SyncState next) => state = next;
+}
+
+final syncStateProvider = NotifierProvider<SyncStateNotifier, SyncState>(
+  SyncStateNotifier.new,
+);
+
 final syncServiceProvider = Provider<SyncService>((ref) {
-  final db = ref.watch(appDatabaseProvider);
-  final firestore = ref.watch(firestoreProvider);
-  return SyncService(db.workoutDao, FirestoreWorkoutSource(firestore));
+  final service = SyncService(
+    database: ref.watch(appDatabaseProvider),
+    workoutSource: ref.watch(firestoreWorkoutSourceProvider),
+    exerciseSource: ref.watch(firestoreWorkoutExerciseSourceProvider),
+    mealSource: ref.watch(firestoreMealSourceProvider),
+    waterSource: ref.watch(firestoreWaterLogSourceProvider),
+    sleepSource: ref.watch(firestoreSleepLogSourceProvider),
+    moodSource: ref.watch(firestoreMoodEntrySourceProvider),
+    habitSource: ref.watch(firestoreHabitCompletionSourceProvider),
+    goalsSource: ref.watch(firestoreGoalsSourceProvider),
+    currentUserId: () => ref.read(currentUserIdProvider),
+    prefs: ref.watch(sharedPreferencesProvider),
+    onStateChanged: (next) {
+      ref.read(syncStateProvider.notifier).update(next);
+    },
+  );
+  service.start();
+  ref.onDispose(service.dispose);
+  return service;
 });
+
+// ---------------------------------------------------------------------------
+// Offline-First Repositories
+// ---------------------------------------------------------------------------
+
+final workoutRepositoryProvider = Provider<WorkoutRepository>((ref) {
+  return WorkoutRepository(
+    ref.watch(workoutDaoProvider),
+    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+  );
+});
+
+final mealRepositoryProvider = Provider<MealRepository>((ref) {
+  return MealRepository(
+    ref.watch(mealsDaoProvider),
+    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+  );
+});
+
+final hydrationRepositoryProvider = Provider<HydrationRepository>((ref) {
+  return HydrationRepository(
+    ref.watch(waterLogsDaoProvider),
+    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+  );
+});
+
+final sleepRepositoryProvider = Provider<SleepRepository>((ref) {
+  return SleepRepository(
+    ref.watch(sleepLogsDaoProvider),
+    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+  );
+});
+
+final moodRepositoryProvider = Provider<MoodRepository>((ref) {
+  return MoodRepository(
+    ref.watch(moodEntriesDaoProvider),
+    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+  );
+});
+
+final habitRepositoryProvider = Provider<HabitRepository>((ref) {
+  return HabitRepository(
+    ref.watch(habitsDaoProvider),
+    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+  );
+});
+
+final goalsRepositoryProvider = Provider<GoalsRepository>((ref) {
+  return GoalsRepository(
+    ref.watch(userGoalsDaoProvider),
+    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Domain Services & Theme
+// ---------------------------------------------------------------------------
 
 final wellnessScoreServiceProvider = Provider<WellnessScoreService>((ref) {
   return const WellnessScoreService();
@@ -67,51 +235,4 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
-);
-
-/// UI-facing synchronization state rendered by `VitaSyncChip`.
-enum SyncStateStatus { synced, syncing, offline, pending }
-
-class SyncUiState {
-  const SyncUiState({required this.status, this.pendingCount = 0});
-
-  final SyncStateStatus status;
-  final int pendingCount;
-}
-
-/// Tracks connectivity and pending local writes for `VitaSyncChip`.
-class SyncStatusNotifier extends Notifier<SyncUiState> {
-  @override
-  SyncUiState build() {
-    final subscription = Connectivity().onConnectivityChanged.listen((results) {
-      final offline =
-          results.isEmpty || results.every((r) => r == ConnectivityResult.none);
-      if (offline) {
-        state = SyncUiState(
-          status: SyncStateStatus.offline,
-          pendingCount: state.pendingCount,
-        );
-      } else if (state.status == SyncStateStatus.offline) {
-        state = SyncUiState(
-          status: state.pendingCount > 0
-              ? SyncStateStatus.pending
-              : SyncStateStatus.synced,
-          pendingCount: state.pendingCount,
-        );
-      }
-    });
-    ref.onDispose(subscription.cancel);
-    return const SyncUiState(status: SyncStateStatus.synced);
-  }
-
-  void setStatus(SyncStateStatus status, {int? pendingCount}) {
-    state = SyncUiState(
-      status: status,
-      pendingCount: pendingCount ?? state.pendingCount,
-    );
-  }
-}
-
-final syncStatusProvider = NotifierProvider<SyncStatusNotifier, SyncUiState>(
-  SyncStatusNotifier.new,
 );

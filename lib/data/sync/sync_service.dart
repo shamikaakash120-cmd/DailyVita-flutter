@@ -1,45 +1,469 @@
+import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:drift/drift.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/errors/app_exception.dart';
-import '../local/daos/workout_dao.dart';
+import '../local/app_database.dart';
+import '../models/habit_completion_model.dart';
+import '../models/meal_model.dart';
+import '../models/mood_entry_model.dart';
+import '../models/sleep_log_model.dart';
+import '../models/user_goal_model.dart';
+import '../models/water_log_model.dart';
+import '../models/workout_exercise_model.dart';
 import '../models/workout_model.dart';
+import '../remote/firestore_goals_source.dart';
+import '../remote/firestore_habit_completion_source.dart';
+import '../remote/firestore_meal_source.dart';
+import '../remote/firestore_mood_entry_source.dart';
+import '../remote/firestore_sleep_log_source.dart';
+import '../remote/firestore_water_log_source.dart';
+import '../remote/firestore_workout_exercise_source.dart';
 import '../remote/firestore_workout_source.dart';
 
-/// Coordinates background and manual synchronization between Drift and Firestore.
-class SyncService {
-  SyncService(
-    this._workoutDao,
-    this._remoteWorkouts, {
-    Connectivity? connectivity,
-  }) : _connectivity = connectivity ?? Connectivity();
+/// Lifecycle status of the offline-first sync engine.
+enum SyncStatusPhase {
+  idle,
+  syncing,
+  offline,
+  error,
+}
 
-  final WorkoutDao _workoutDao;
-  final FirestoreWorkoutSource _remoteWorkouts;
+/// Observable state exposed to the UI (e.g., [VitaSyncChip]).
+class SyncState {
+  const SyncState({
+    this.status = SyncStatusPhase.idle,
+    this.pendingCount = 0,
+    this.lastSyncedAt,
+    this.lastError,
+  });
+
+  final SyncStatusPhase status;
+  final int pendingCount;
+  final DateTime? lastSyncedAt;
+  final String? lastError;
+
+  SyncState copyWith({
+    SyncStatusPhase? status,
+    int? pendingCount,
+    DateTime? lastSyncedAt,
+    String? lastError,
+    bool clearError = false,
+  }) {
+    return SyncState(
+      status: status ?? this.status,
+      pendingCount: pendingCount ?? this.pendingCount,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      lastError: clearError ? null : (lastError ?? this.lastError),
+    );
+  }
+}
+
+/// Coordinates bidirectional offline-first sync between Drift and Firestore.
+///
+/// - Writes always land in Drift first (`pending`).
+/// - Push uploads `pending` / `failed` rows with exponential backoff (max 5).
+/// - Pull fetches documents changed since `lastSyncedAt` and applies
+///   last-write-wins using `updatedAt`.
+class SyncService {
+  SyncService({
+    required AppDatabase database,
+    required this._workoutSource,
+    required this._exerciseSource,
+    required this._mealSource,
+    required this._waterSource,
+    required this._sleepSource,
+    required this._moodSource,
+    required this._habitSource,
+    required this._goalsSource,
+    required this._currentUserId,
+    this._prefs,
+    Connectivity? connectivity,
+    Future<void> Function(Duration)? delay,
+    this.maxRetryAttempts = 5,
+    this.baseBackoff = const Duration(milliseconds: 400),
+    this.onStateChanged,
+  })  : _db = database,
+        _connectivity = connectivity ?? Connectivity(),
+        _delay = delay ?? Future<void>.delayed;
+
+  final AppDatabase _db;
+  final FirestoreWorkoutSource _workoutSource;
+  final FirestoreWorkoutExerciseSource _exerciseSource;
+  final FirestoreMealSource _mealSource;
+  final FirestoreWaterLogSource _waterSource;
+  final FirestoreSleepLogSource _sleepSource;
+  final FirestoreMoodEntrySource _moodSource;
+  final FirestoreHabitCompletionSource _habitSource;
+  final FirestoreGoalsSource _goalsSource;
+  final String? Function() _currentUserId;
+  final SharedPreferences? _prefs;
   final Connectivity _connectivity;
+  final Future<void> Function(Duration) _delay;
+  final int maxRetryAttempts;
+  final Duration baseBackoff;
+  final void Function(SyncState state)? onStateChanged;
+
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
+  bool _isSyncing = false;
+  SyncState _state = const SyncState();
+
+  SyncState get state => _state;
+
+  static String _lastSyncedKey(String userId) =>
+      'daily_vita_last_synced_$userId';
+
+  void _emit(SyncState next) {
+    _state = next;
+    onStateChanged?.call(next);
+  }
+
+  /// Starts listening for connectivity transitions and triggers initial sync.
+  void start() {
+    _connectivitySub ??= _connectivity.onConnectivityChanged.listen((results) {
+      final online = _hasNetwork(results);
+      if (!online) {
+        _emit(_state.copyWith(status: SyncStatusPhase.offline));
+        return;
+      }
+      unawaited(syncNow());
+    });
+    unawaited(syncNow());
+  }
+
+  Future<void> dispose() async {
+    await _connectivitySub?.cancel();
+    _connectivitySub = null;
+  }
 
   Future<bool> get isOnline async {
     final results = await _connectivity.checkConnectivity();
+    return _hasNetwork(results);
+  }
+
+  bool _hasNetwork(List<ConnectivityResult> results) {
     return results.any((r) => r != ConnectivityResult.none);
   }
 
-  /// Pushes all pending local records for [userId] when connectivity is available.
-  Future<int> syncPendingForUser(String userId) async {
-    if (!await isOnline) {
-      throw const NetworkException();
+  /// Refreshes `pendingCount` from local Drift tables for the active user.
+  Future<int> refreshPendingCount() async {
+    final userId = _currentUserId();
+    if (userId == null || userId.isEmpty) {
+      _emit(_state.copyWith(pendingCount: 0));
+      return 0;
     }
 
+    final counts = await Future.wait<int>([
+      _db.workoutDao.getUnsynced(userId).then((r) => r.length),
+      _db.workoutDao.getUnsyncedExercises(userId).then((r) => r.length),
+      _db.mealsDao.getUnsynced(userId).then((r) => r.length),
+      _db.waterLogsDao.getUnsynced(userId).then((r) => r.length),
+      _db.sleepLogsDao.getUnsynced(userId).then((r) => r.length),
+      _db.moodEntriesDao.getUnsynced(userId).then((r) => r.length),
+      _db.habitsDao.getUnsynced(userId).then((r) => r.length),
+      _db.userGoalsDao.getUnsynced(userId).then((r) => r.length),
+    ]);
+
+    final total = counts.fold<int>(0, (sum, c) => sum + c);
+    _emit(_state.copyWith(pendingCount: total));
+    return total;
+  }
+
+  /// Runs a full PUSH -> PULL cycle if signed in, online, and not already syncing.
+  Future<void> syncNow() async {
+    final userId = _currentUserId();
+    if (userId == null || userId.isEmpty) return;
+    if (_isSyncing) return;
+
+    _isSyncing = true;
     try {
-      final pendingWorkouts = await _workoutDao.getPendingSync(userId);
-      for (final workout in pendingWorkouts) {
-        await _remoteWorkouts.upsert(WorkoutModel.fromDrift(workout).toMap());
-        await _workoutDao.markSynced(workout.id);
+      final pendingBefore = await refreshPendingCount();
+      if (!await isOnline) {
+        _emit(
+          _state.copyWith(
+            status: SyncStatusPhase.offline,
+            pendingCount: pendingBefore,
+          ),
+        );
+        return;
       }
-      return pendingWorkouts.length;
-    } catch (error) {
-      throw SyncException(
-        'Sync paused. We will retry when you are back online.',
-        error,
+
+      _emit(
+        _state.copyWith(
+          status: SyncStatusPhase.syncing,
+          pendingCount: pendingBefore,
+          clearError: true,
+        ),
       );
+
+      await _pushAll(userId);
+      await _pullAll(userId);
+
+      final now = DateTime.now().toUtc();
+      await _prefs?.setString(_lastSyncedKey(userId), now.toIso8601String());
+
+      final pendingAfter = await refreshPendingCount();
+      _emit(
+        _state.copyWith(
+          status: SyncStatusPhase.idle,
+          pendingCount: pendingAfter,
+          lastSyncedAt: now,
+          clearError: true,
+        ),
+      );
+    } catch (error) {
+      final pendingAfter = await refreshPendingCount();
+      final message = error is AppException
+          ? error.message
+          : 'Sync paused. We will retry when your connection stabilizes.';
+      _emit(
+        _state.copyWith(
+          status: SyncStatusPhase.error,
+          pendingCount: pendingAfter,
+          lastError: message,
+        ),
+      );
+    } finally {
+      _isSyncing = false;
+    }
+  }
+
+  Future<void> _pushAll(String userId) async {
+    await _pushTable<Workout>(
+      fetchUnsynced: () => _db.workoutDao.getUnsynced(userId),
+      idOf: (row) => row.id,
+      toMap: (row) => WorkoutModel.fromDrift(row).toMap(),
+      upsertRemote: _workoutSource.upsert,
+      markSynced: _db.workoutDao.markSynced,
+      markFailed: _db.workoutDao.markFailed,
+    );
+    await _pushTable<WorkoutExercise>(
+      fetchUnsynced: () => _db.workoutDao.getUnsyncedExercises(userId),
+      idOf: (row) => row.id,
+      toMap: (row) => WorkoutExerciseModel.fromDrift(row).toMap(),
+      upsertRemote: _exerciseSource.upsert,
+      markSynced: _db.workoutDao.markExerciseSynced,
+      markFailed: _db.workoutDao.markExerciseFailed,
+    );
+    await _pushTable<Meal>(
+      fetchUnsynced: () => _db.mealsDao.getUnsynced(userId),
+      idOf: (row) => row.id,
+      toMap: (row) => MealModel.fromDrift(row).toMap(),
+      upsertRemote: _mealSource.upsert,
+      markSynced: _db.mealsDao.markSynced,
+      markFailed: _db.mealsDao.markFailed,
+    );
+    await _pushTable<WaterLog>(
+      fetchUnsynced: () => _db.waterLogsDao.getUnsynced(userId),
+      idOf: (row) => row.id,
+      toMap: (row) => WaterLogModel.fromDrift(row).toMap(),
+      upsertRemote: _waterSource.upsert,
+      markSynced: _db.waterLogsDao.markSynced,
+      markFailed: _db.waterLogsDao.markFailed,
+    );
+    await _pushTable<SleepLog>(
+      fetchUnsynced: () => _db.sleepLogsDao.getUnsynced(userId),
+      idOf: (row) => row.id,
+      toMap: (row) => SleepLogModel.fromDrift(row).toMap(),
+      upsertRemote: _sleepSource.upsert,
+      markSynced: _db.sleepLogsDao.markSynced,
+      markFailed: _db.sleepLogsDao.markFailed,
+    );
+    await _pushTable<MoodEntry>(
+      fetchUnsynced: () => _db.moodEntriesDao.getUnsynced(userId),
+      idOf: (row) => row.id,
+      toMap: (row) => MoodEntryModel.fromDrift(row).toMap(),
+      upsertRemote: _moodSource.upsert,
+      markSynced: _db.moodEntriesDao.markSynced,
+      markFailed: _db.moodEntriesDao.markFailed,
+    );
+    await _pushTable<HabitCompletion>(
+      fetchUnsynced: () => _db.habitsDao.getUnsynced(userId),
+      idOf: (row) => row.id,
+      toMap: (row) => HabitCompletionModel.fromDrift(row).toMap(),
+      upsertRemote: _habitSource.upsert,
+      markSynced: _db.habitsDao.markSynced,
+      markFailed: _db.habitsDao.markFailed,
+    );
+    await _pushTable<UserGoal>(
+      fetchUnsynced: () => _db.userGoalsDao.getUnsynced(userId),
+      idOf: (row) => row.id,
+      toMap: (row) => UserGoalModel.fromDrift(row).toMap(),
+      upsertRemote: _goalsSource.upsert,
+      markSynced: _db.userGoalsDao.markSynced,
+      markFailed: _db.userGoalsDao.markFailed,
+    );
+  }
+
+  Future<void> _pushTable<T>({
+    required Future<List<T>> Function() fetchUnsynced,
+    required String Function(T row) idOf,
+    required Map<String, dynamic> Function(T row) toMap,
+    required Future<void> Function(Map<String, dynamic> data) upsertRemote,
+    required Future<void> Function(String id) markSynced,
+    required Future<void> Function(String id) markFailed,
+  }) async {
+    final rows = await fetchUnsynced();
+    for (final row in rows) {
+      final id = idOf(row);
+      await _pushWithRetry(
+        id: id,
+        payload: toMap(row),
+        upsertRemote: upsertRemote,
+        markSynced: markSynced,
+        markFailed: markFailed,
+      );
+    }
+  }
+
+  /// Retries failed Firestore upserts with exponential backoff up to [maxRetryAttempts].
+  Future<void> _pushWithRetry({
+    required String id,
+    required Map<String, dynamic> payload,
+    required Future<void> Function(Map<String, dynamic> data) upsertRemote,
+    required Future<void> Function(String id) markSynced,
+    required Future<void> Function(String id) markFailed,
+  }) async {
+    Object? lastError;
+    for (var attempt = 1; attempt <= maxRetryAttempts; attempt++) {
+      try {
+        await upsertRemote(payload);
+        await markSynced(id);
+        return;
+      } catch (error) {
+        lastError = error;
+        await markFailed(id);
+        if (attempt < maxRetryAttempts) {
+          final multiplier = 1 << (attempt - 1);
+          await _delay(baseBackoff * multiplier);
+        }
+      }
+    }
+    throw SyncException(
+      'Unable to upload some records after $maxRetryAttempts attempts.',
+      lastError,
+    );
+  }
+
+  DateTime _readLastSyncedAt(String userId) {
+    final raw = _prefs?.getString(_lastSyncedKey(userId));
+    if (raw != null) {
+      final parsed = DateTime.tryParse(raw);
+      if (parsed != null) return parsed.toUtc();
+    }
+    return DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+  }
+
+  Future<void> _pullAll(String userId) async {
+    final since = _readLastSyncedAt(userId);
+
+    await _pullCollection<Workout, WorkoutsCompanion>(
+      fetchChanged: () => _workoutSource.fetchChangedSince(userId, since),
+      fromMap: (map) => WorkoutModel.fromMap(map),
+      idOf: (m) => m.id,
+      updatedAtOf: (m) => m.updatedAt,
+      toCompanion: (m) => (m as WorkoutModel).toDrift(),
+      getLocalById: _db.workoutDao.getById,
+      localUpdatedAt: (row) => row.updatedAt,
+      upsertLocal: _db.workoutDao.updateWorkout,
+    );
+    await _pullCollection<WorkoutExercise, WorkoutExercisesCompanion>(
+      fetchChanged: () => _exerciseSource.fetchChangedSince(userId, since),
+      fromMap: (map) => WorkoutExerciseModel.fromMap(map),
+      idOf: (m) => m.id,
+      updatedAtOf: (m) => m.updatedAt,
+      toCompanion: (m) => (m as WorkoutExerciseModel).toDrift(),
+      getLocalById: _db.workoutDao.getExerciseById,
+      localUpdatedAt: (row) => row.updatedAt,
+      upsertLocal: _db.workoutDao.updateExercise,
+    );
+    await _pullCollection<Meal, MealsCompanion>(
+      fetchChanged: () => _mealSource.fetchChangedSince(userId, since),
+      fromMap: (map) => MealModel.fromMap(map),
+      idOf: (m) => m.id,
+      updatedAtOf: (m) => m.updatedAt,
+      toCompanion: (m) => (m as MealModel).toDrift(),
+      getLocalById: _db.mealsDao.getById,
+      localUpdatedAt: (row) => row.updatedAt,
+      upsertLocal: _db.mealsDao.updateMeal,
+    );
+    await _pullCollection<WaterLog, WaterLogsCompanion>(
+      fetchChanged: () => _waterSource.fetchChangedSince(userId, since),
+      fromMap: (map) => WaterLogModel.fromMap(map),
+      idOf: (m) => m.id,
+      updatedAtOf: (m) => m.updatedAt,
+      toCompanion: (m) => (m as WaterLogModel).toDrift(),
+      getLocalById: _db.waterLogsDao.getById,
+      localUpdatedAt: (row) => row.updatedAt,
+      upsertLocal: _db.waterLogsDao.updateWaterLog,
+    );
+    await _pullCollection<SleepLog, SleepLogsCompanion>(
+      fetchChanged: () => _sleepSource.fetchChangedSince(userId, since),
+      fromMap: (map) => SleepLogModel.fromMap(map),
+      idOf: (m) => m.id,
+      updatedAtOf: (m) => m.updatedAt,
+      toCompanion: (m) => (m as SleepLogModel).toDrift(),
+      getLocalById: _db.sleepLogsDao.getById,
+      localUpdatedAt: (row) => row.updatedAt,
+      upsertLocal: _db.sleepLogsDao.updateSleepLog,
+    );
+    await _pullCollection<MoodEntry, MoodEntriesCompanion>(
+      fetchChanged: () => _moodSource.fetchChangedSince(userId, since),
+      fromMap: (map) => MoodEntryModel.fromMap(map),
+      idOf: (m) => m.id,
+      updatedAtOf: (m) => m.updatedAt,
+      toCompanion: (m) => (m as MoodEntryModel).toDrift(),
+      getLocalById: _db.moodEntriesDao.getById,
+      localUpdatedAt: (row) => row.updatedAt,
+      upsertLocal: _db.moodEntriesDao.updateMoodEntry,
+    );
+    await _pullCollection<HabitCompletion, HabitCompletionsCompanion>(
+      fetchChanged: () => _habitSource.fetchChangedSince(userId, since),
+      fromMap: (map) => HabitCompletionModel.fromMap(map),
+      idOf: (m) => m.id,
+      updatedAtOf: (m) => m.updatedAt,
+      toCompanion: (m) => (m as HabitCompletionModel).toDrift(),
+      getLocalById: _db.habitsDao.getById,
+      localUpdatedAt: (row) => row.updatedAt,
+      upsertLocal: _db.habitsDao.updateHabitCompletion,
+    );
+    await _pullCollection<UserGoal, UserGoalsCompanion>(
+      fetchChanged: () => _goalsSource.fetchChangedSince(userId, since),
+      fromMap: (map) => UserGoalModel.fromMap(map),
+      idOf: (m) => m.id,
+      updatedAtOf: (m) => m.updatedAt,
+      toCompanion: (m) => (m as UserGoalModel).toDrift(),
+      getLocalById: _db.userGoalsDao.getById,
+      localUpdatedAt: (row) => row.updatedAt,
+      upsertLocal: _db.userGoalsDao.updateUserGoal,
+    );
+  }
+
+  Future<void> _pullCollection<Row, Companion extends UpdateCompanion<Row>>({
+    required Future<List<Map<String, dynamic>>> Function() fetchChanged,
+    required dynamic Function(Map<String, dynamic> map) fromMap,
+    required String Function(dynamic model) idOf,
+    required DateTime Function(dynamic model) updatedAtOf,
+    required Companion Function(dynamic model) toCompanion,
+    required Future<Row?> Function(String id) getLocalById,
+    required DateTime Function(Row row) localUpdatedAt,
+    required Future<void> Function(Companion companion) upsertLocal,
+  }) async {
+    final remoteDocs = await fetchChanged();
+    for (final doc in remoteDocs) {
+      final model = fromMap(doc);
+      final id = idOf(model);
+      if (id.isEmpty) continue;
+
+      final existing = await getLocalById(id);
+      if (existing != null &&
+          localUpdatedAt(existing).toUtc().isAfter(updatedAtOf(model).toUtc())) {
+        // Last-write-wins: keep the newer local row.
+        continue;
+      }
+      await upsertLocal(toCompanion(model));
     }
   }
 }

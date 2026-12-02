@@ -70,9 +70,31 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
         .get();
   }
 
+  Future<List<Workout>> getUnsynced(String userId) {
+    return (select(workouts)
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                (t.syncStatus.equalsValue(SyncStatus.pending) |
+                    t.syncStatus.equalsValue(SyncStatus.failed)),
+          ))
+        .get();
+  }
+
+  Future<Workout?> getById(String id) {
+    return (select(workouts)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
   Future<void> markSynced(String id) {
     return (update(workouts)..where((t) => t.id.equals(id))).write(
       const WorkoutsCompanion(syncStatus: Value(SyncStatus.synced)),
+    );
+  }
+
+  Future<void> markFailed(String id) {
+    return (update(workouts)..where((t) => t.id.equals(id))).write(
+      const WorkoutsCompanion(syncStatus: Value(SyncStatus.failed)),
     );
   }
 
@@ -121,9 +143,31 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
         .get();
   }
 
+  Future<List<WorkoutExercise>> getUnsyncedExercises(String userId) {
+    return (select(workoutExercises)
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                (t.syncStatus.equalsValue(SyncStatus.pending) |
+                    t.syncStatus.equalsValue(SyncStatus.failed)),
+          ))
+        .get();
+  }
+
+  Future<WorkoutExercise?> getExerciseById(String id) {
+    return (select(workoutExercises)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
   Future<void> markExerciseSynced(String id) {
     return (update(workoutExercises)..where((t) => t.id.equals(id))).write(
       const WorkoutExercisesCompanion(syncStatus: Value(SyncStatus.synced)),
+    );
+  }
+
+  Future<void> markExerciseFailed(String id) {
+    return (update(workoutExercises)..where((t) => t.id.equals(id))).write(
+      const WorkoutExercisesCompanion(syncStatus: Value(SyncStatus.failed)),
     );
   }
 }
