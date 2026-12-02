@@ -1,128 +1,522 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/widgets/daily_vita_app_bar.dart';
+import '../../core/widgets/vita_button.dart';
 import '../../core/widgets/vita_card.dart';
-import '../../domain/entities/wellness_snapshot.dart';
+import '../../core/widgets/vita_error_view.dart';
+import '../../core/widgets/vita_ring.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/wellness_providers.dart';
+import 'dashboard_view_model.dart';
+import 'widgets/dashboard_skeleton.dart';
+import 'widgets/staggered_reveal.dart';
 
-/// Home dashboard displaying the daily Wellness Score and quick actions.
+/// Home dashboard displaying the daily Wellness Score, quick metrics, and workout CTA.
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
 
+  Future<void> _onAddWater(BuildContext context, WidgetRef ref) async {
+    HapticFeedback.lightImpact();
+    final result = await ref.read(dashboardActionsProvider).addWaterGlass();
+    if (!context.mounted || result == null) return;
+
+    result.when(
+      success: (logId) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: const Text('Added 1 glass of water'),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () {
+                  ref.read(dashboardActionsProvider).undoWaterLog(logId);
+                },
+              ),
+            ),
+          );
+      },
+      failure: (error) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.message),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final scoreService = ref.watch(wellnessScoreServiceProvider);
-
-    const sampleSnapshot = WellnessSnapshot(
-      workoutMinutes: 25,
-      workoutGoalMinutes: AppConstants.defaultDailyWorkoutMinutesGoal,
-      waterMl: 1800,
-      waterGoalMl: AppConstants.defaultDailyWaterMlGoal,
-      sleepHours: 7.5,
-      sleepGoalHours: AppConstants.defaultDailySleepHoursGoal,
-      caloriesConsumed: 1950,
-      calorieGoal: AppConstants.defaultDailyCalorieGoal,
-      moodScore: 4,
+    final user = ref.watch(authStateProvider).value;
+    final defaultGreeting = DashboardViewModel.buildGreeting(
+      user?.displayName ?? user?.email,
+      DateTime.now(),
     );
-    final score = scoreService.calculateScore(sampleSnapshot);
+    final dashboardAsync = ref.watch(dashboardStateProvider);
+    final streak = ref.watch(streakProvider).value;
 
     return Scaffold(
-      appBar: const DailyVitaAppBar(title: AppConstants.appName),
-      body: ListView(
-        padding: const EdgeInsets.all(AppConstants.pagePadding),
+      appBar: DailyVitaAppBar(
+        title: dashboardAsync.value?.greeting ?? defaultGreeting,
+      ),
+      body: dashboardAsync.when(
+        loading: () => const DashboardSkeleton(),
+        error: (error, _) => VitaErrorView(
+          message: error.toString(),
+          onRetry: () => ref.invalidate(dashboardStateProvider),
+        ),
+        data: (state) => RefreshIndicator(
+          onRefresh: () => ref.read(dashboardActionsProvider).syncNow(),
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            children: [
+              StaggeredReveal(
+                index: 0,
+                child: _WellnessSummaryCard(
+                  state: state,
+                  currentStreak: streak?.currentStreak ?? state.currentStreak,
+                ),
+              ),
+              if (!state.hasAnyData) ...[
+                const SizedBox(height: 12),
+                StaggeredReveal(
+                  index: 1,
+                  child: _NewUserPromptCard(),
+                ),
+              ],
+              const SizedBox(height: 12),
+              StaggeredReveal(
+                index: 2,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: _CaloriesCard(state: state)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _WaterCard(
+                          state: state,
+                          onAddGlass: () => _onAddWater(context, ref),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              StaggeredReveal(
+                index: 3,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: _SleepCard(state: state)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _MoodCard(state: state)),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              StaggeredReveal(
+                index: 4,
+                child: _TodayWorkoutCard(state: state),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WellnessSummaryCard extends StatelessWidget {
+  const _WellnessSummaryCard({
+    required this.state,
+    required this.currentStreak,
+  });
+
+  final DashboardState state;
+  final int currentStreak;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return VitaCard(
+      semanticLabel:
+          'Wellness Score ${state.breakdown.total} of 100, ${state.scoreLabel}, $currentStreak-day streak, Goal 80 today',
+      child: Row(
         children: [
-          VitaCard(
-            child: Row(
+          VitaRing(
+            value: state.breakdown.total,
+            size: 120,
+            strokeWidth: 12,
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  width: 72,
-                  height: 72,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CircularProgressIndicator(
-                        value: score / 100,
-                        strokeWidth: 8,
-                        backgroundColor: colors.primaryContainer,
-                      ),
-                      Center(
-                        child: Text(
-                          '$score',
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: colors.primary,
-                          ),
-                        ),
-                      ),
-                    ],
+                Text(
+                  'VitaRing',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Wellness Score',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        AppConstants.tagline,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 2),
+                Text(
+                  'Wellness Score',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  state.scoreLabel,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '$currentStreak-day streak',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Goal: 80 today',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          VitaCard(
-            onTap: () => context.push('/mood'),
-            child: Row(
-              children: [
-                Icon(Icons.mood_outlined, color: colors.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Mood Journal',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
-              ],
+        ],
+      ),
+    );
+  }
+}
+
+class _NewUserPromptCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return VitaCard(
+      semanticLabel: 'Log your first meal or workout to see your score',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Log your first meal or workout to see your score',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Everything saves offline first and syncs automatically.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
             ),
           ),
           const SizedBox(height: 12),
-          VitaCard(
-            onTap: () => context.push('/gallery'),
-            child: Row(
-              children: [
-                Icon(Icons.palette_outlined, color: colors.primary),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'Component Gallery',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
-              ],
+          VitaButton(
+            label: 'Log meal',
+            icon: Icons.add,
+            onPressed: () => context.push('/meals/new'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CaloriesCard extends StatelessWidget {
+  const _CaloriesCard({required this.state});
+
+  final DashboardState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final progress = state.calorieGoal <= 0
+        ? 0.0
+        : (state.caloriesConsumed / state.calorieGoal).clamp(0.0, 1.0);
+
+    return VitaCard(
+      onTap: () => context.go('/food'),
+      semanticLabel:
+          'Calories ${state.caloriesConsumed} of ${state.calorieGoal} kilocalories',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'Calories',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
             ),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${state.caloriesConsumed}',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            'of ${state.calorieGoal} kcal',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 6,
+              backgroundColor: colors.primaryContainer,
+              color: colors.primary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WaterCard extends StatelessWidget {
+  const _WaterCard({
+    required this.state,
+    required this.onAddGlass,
+  });
+
+  final DashboardState state;
+  final VoidCallback onAddGlass;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return VitaCard(
+      semanticLabel:
+          'Water ${state.waterGlasses} of ${state.waterGoal} glasses',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'Water',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              '${state.waterGlasses} / ${state.waterGoal}',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Text(
+            'glasses',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Semantics(
+            button: true,
+            label: 'Add one glass of water',
+            child: OutlinedButton(
+              onPressed: onAddGlass,
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(
+                  double.infinity,
+                  AppConstants.minTouchTarget,
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              child: const Text('+ 1'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SleepCard extends StatelessWidget {
+  const _SleepCard({required this.state});
+
+  final DashboardState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final formatted = DashboardViewModel.formatSleepDuration(state.sleepHours);
+
+    return VitaCard(
+      onTap: () => context.go('/habits'),
+      semanticLabel: 'Sleep $formatted last night',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'Sleep',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatted,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'last night',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MoodCard extends StatelessWidget {
+  const _MoodCard({required this.state});
+
+  final DashboardState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final moodText = DashboardViewModel.formatMoodLabel(state.moodScore);
+
+    return VitaCard(
+      onTap: () => context.push('/mood'),
+      semanticLabel: 'Mood $moodText, tap to log',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            'Mood',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              moodText,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'tap to log',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TodayWorkoutCard extends StatelessWidget {
+  const _TodayWorkoutCard({required this.state});
+
+  final DashboardState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final todayWorkout = state.todayWorkout;
+    final displayTitle = state.latestWorkout?.name ?? 'No workout yet';
+
+    return VitaCard(
+      semanticLabel: "Today's workout: $displayTitle",
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "Today's workout",
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            displayTitle,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          VitaButton(
+            label: 'Start workout',
+            icon: Icons.fitness_center,
+            onPressed: () {
+              if (todayWorkout != null) {
+                context.push('/workouts/${todayWorkout.id}/edit');
+              } else {
+                context.push('/workouts/new');
+              }
+            },
           ),
         ],
       ),

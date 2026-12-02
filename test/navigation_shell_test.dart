@@ -1,7 +1,10 @@
 import 'package:daily_vita/app/app.dart';
 import 'package:daily_vita/data/repositories/auth_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
+import 'package:daily_vita/domain/services/wellness_score_service.dart';
+import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
+import 'package:daily_vita/providers/wellness_providers.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +46,27 @@ void main() {
         authRepositoryProvider.overrideWithValue(mockAuthRepo),
         syncServiceProvider.overrideWithValue(mockSyncService),
         currentUserIdProvider.overrideWithValue(user?.uid),
+        streakProvider.overrideWith(
+          (_) => Stream.value(
+            const StreakResult(currentStreak: 0, bestStreak: 0),
+          ),
+        ),
+        dashboardStateProvider.overrideWith(
+          (_) => Stream.value(
+            DashboardViewModel.buildState(
+              meals: const [],
+              waterLogs: const [],
+              sleepLogs: const [],
+              moods: const [],
+              workouts: const [],
+              goals: null,
+              breakdown: const WellnessBreakdown.empty(),
+              streak: const StreakResult(currentStreak: 0, bestStreak: 0),
+              displayName: user?.displayName,
+              now: DateTime(2026, 12, 2, 10, 0),
+            ),
+          ),
+        ),
       ],
       child: const DailyVitaApp(),
     );
