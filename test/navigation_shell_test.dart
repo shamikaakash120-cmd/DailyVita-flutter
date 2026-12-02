@@ -3,6 +3,7 @@ import 'package:daily_vita/data/repositories/auth_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
 import 'package:daily_vita/domain/services/wellness_score_service.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
+import 'package:daily_vita/presentation/workouts/workout_list_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
 import 'package:daily_vita/providers/wellness_providers.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -47,9 +48,11 @@ void main() {
         syncServiceProvider.overrideWithValue(mockSyncService),
         currentUserIdProvider.overrideWithValue(user?.uid),
         streakProvider.overrideWith(
-          (_) => Stream.value(
-            const StreakResult(currentStreak: 0, bestStreak: 0),
-          ),
+          (_) =>
+              Stream.value(const StreakResult(currentStreak: 0, bestStreak: 0)),
+        ),
+        workoutListProvider.overrideWith(
+          (_) => Stream.value(const <WorkoutListItem>[]),
         ),
         dashboardStateProvider.overrideWith(
           (_) => Stream.value(
@@ -80,8 +83,9 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
-  testWidgets('5 bottom navigation tabs render with expected labels',
-      (tester) async {
+  testWidgets('5 bottom navigation tabs render with expected labels', (
+    tester,
+  ) async {
     await tester.pumpWidget(buildApp(user: mockUser));
     await tester.pumpAndSettle();
 
@@ -99,7 +103,7 @@ void main() {
 
     await tester.tap(find.text('Train'));
     await tester.pumpAndSettle();
-    expect(find.text('Workout Log'), findsOneWidget);
+    expect(find.text('Workouts'), findsOneWidget);
 
     await tester.tap(find.text('Food'));
     await tester.pumpAndSettle();
@@ -118,14 +122,15 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
-  testWidgets('Android back on non-home tab returns to Home first',
-      (tester) async {
+  testWidgets('Android back on non-home tab returns to Home first', (
+    tester,
+  ) async {
     await tester.pumpWidget(buildApp(user: mockUser));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Train'));
     await tester.pumpAndSettle();
-    expect(find.text('Workout Log'), findsOneWidget);
+    expect(find.text('Workouts'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();

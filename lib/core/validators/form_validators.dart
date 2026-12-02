@@ -76,4 +76,79 @@ class FormValidators {
     }
     return null;
   }
+
+  static String? workoutName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Workout name is required';
+    }
+    final length = value.trim().length;
+    if (length < 2 || length > 50) {
+      return 'Workout name must be between 2 and 50 characters';
+    }
+    return null;
+  }
+
+  static String? workoutDuration(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Duration is required';
+    }
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null) {
+      return 'Enter a whole number of minutes';
+    }
+    if (parsed < 1) {
+      return 'Duration must be at least 1 minute';
+    }
+    if (parsed > 600) {
+      return 'Duration cannot exceed 600 minutes';
+    }
+    return null;
+  }
+
+  static String? workoutNotes(String? value) {
+    if (value != null && value.trim().length > 300) {
+      return 'Notes cannot exceed 300 characters';
+    }
+    return null;
+  }
+
+  static String? exerciseName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Exercise name is required';
+    }
+    return null;
+  }
+
+  static String? exerciseSets(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Sets is required';
+    }
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 1 || parsed > 20) {
+      return 'Sets must be between 1 and 20';
+    }
+    return null;
+  }
+
+  static String? exerciseReps(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Reps is required';
+    }
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 1 || parsed > 100) {
+      return 'Reps must be between 1 and 100';
+    }
+    return null;
+  }
+
+  static String? exerciseWeightKg(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Weight is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 0 || parsed > 500) {
+      return 'Weight must be between 0 and 500 kg';
+    }
+    return null;
+  }
 }

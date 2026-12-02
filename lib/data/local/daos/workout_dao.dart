@@ -19,7 +19,7 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
   }
 
   /// Streams workouts filtered by optional [query] (case-insensitive substring
-  /// match on `name`) and optional [type].
+  /// match on workout `name` or any active exercise `name`) and optional [type].
   Stream<List<Workout>> watchFilteredWorkouts(
     String userId, {
     String? query,
@@ -31,7 +31,17 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
             Expression<bool> predicate =
                 t.userId.equals(userId) & t.isDeleted.equals(false);
             if (trimmed != null && trimmed.isNotEmpty) {
-              predicate = predicate & t.name.lower().like('%${trimmed.toLowerCase()}%');
+              final pattern = '%${trimmed.toLowerCase()}%';
+              final exerciseMatch = existsQuery(
+                select(workoutExercises)..where(
+                  (e) =>
+                      e.workoutId.equalsExp(t.id) &
+                      e.isDeleted.equals(false) &
+                      e.name.lower().like(pattern),
+                ),
+              );
+              predicate =
+                  predicate & (t.name.lower().like(pattern) | exerciseMatch);
             }
             if (type != null) {
               predicate = predicate & t.type.equalsValue(type);
@@ -60,30 +70,62 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
     );
   }
 
+  Future<void> restoreWorkout(String id, {DateTime? restoredAt}) {
+    return (update(workouts)..where((t) => t.id.equals(id))).write(
+      WorkoutsCompanion(
+        isDeleted: const Value(false),
+        updatedAt: Value(restoredAt ?? DateTime.now()),
+        syncStatus: const Value(SyncStatus.pending),
+      ),
+    );
+  }
+
+  /// Atomically saves a workout together with its exercises and soft-deletes
+  /// any removed exercises inside a single SQLite transaction.
+  Future<void> saveWorkoutWithExercises({
+    required WorkoutsCompanion workout,
+    required List<WorkoutExercisesCompanion> exercisesToUpsert,
+    required List<String> exerciseIdsToDelete,
+    required DateTime timestamp,
+  }) {
+    return transaction(() async {
+      await into(workouts).insertOnConflictUpdate(workout);
+      for (final exercise in exercisesToUpsert) {
+        await into(workoutExercises).insertOnConflictUpdate(exercise);
+      }
+      for (final id in exerciseIdsToDelete) {
+        await (update(workoutExercises)..where((t) => t.id.equals(id))).write(
+          WorkoutExercisesCompanion(
+            isDeleted: const Value(true),
+            updatedAt: Value(timestamp),
+            syncStatus: const Value(SyncStatus.pending),
+          ),
+        );
+      }
+    });
+  }
+
   Future<List<Workout>> getPendingSync(String userId) {
-    return (select(workouts)
-          ..where(
-            (t) =>
-                t.userId.equals(userId) &
-                t.syncStatus.equalsValue(SyncStatus.pending),
-          ))
+    return (select(workouts)..where(
+          (t) =>
+              t.userId.equals(userId) &
+              t.syncStatus.equalsValue(SyncStatus.pending),
+        ))
         .get();
   }
 
   Future<List<Workout>> getUnsynced(String userId) {
-    return (select(workouts)
-          ..where(
-            (t) =>
-                t.userId.equals(userId) &
-                (t.syncStatus.equalsValue(SyncStatus.pending) |
-                    t.syncStatus.equalsValue(SyncStatus.failed)),
-          ))
+    return (select(workouts)..where(
+          (t) =>
+              t.userId.equals(userId) &
+              (t.syncStatus.equalsValue(SyncStatus.pending) |
+                  t.syncStatus.equalsValue(SyncStatus.failed)),
+        ))
         .get();
   }
 
   Future<Workout?> getById(String id) {
-    return (select(workouts)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    return (select(workouts)..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Future<void> markSynced(String id) {
@@ -99,6 +141,13 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
   }
 
   // --- Workout Exercises ---
+
+  Stream<List<WorkoutExercise>> watchExercisesForUser(String userId) {
+    return (select(workoutExercises)
+          ..where((t) => t.userId.equals(userId) & t.isDeleted.equals(false))
+          ..orderBy([(t) => OrderingTerm.asc(t.orderIndex)]))
+        .watch();
+  }
 
   Stream<List<WorkoutExercise>> watchExercisesForWorkout(
     String userId,
@@ -134,29 +183,28 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
   }
 
   Future<List<WorkoutExercise>> getPendingExercises(String userId) {
-    return (select(workoutExercises)
-          ..where(
-            (t) =>
-                t.userId.equals(userId) &
-                t.syncStatus.equalsValue(SyncStatus.pending),
-          ))
+    return (select(workoutExercises)..where(
+          (t) =>
+              t.userId.equals(userId) &
+              t.syncStatus.equalsValue(SyncStatus.pending),
+        ))
         .get();
   }
 
   Future<List<WorkoutExercise>> getUnsyncedExercises(String userId) {
-    return (select(workoutExercises)
-          ..where(
-            (t) =>
-                t.userId.equals(userId) &
-                (t.syncStatus.equalsValue(SyncStatus.pending) |
-                    t.syncStatus.equalsValue(SyncStatus.failed)),
-          ))
+    return (select(workoutExercises)..where(
+          (t) =>
+              t.userId.equals(userId) &
+              (t.syncStatus.equalsValue(SyncStatus.pending) |
+                  t.syncStatus.equalsValue(SyncStatus.failed)),
+        ))
         .get();
   }
 
   Future<WorkoutExercise?> getExerciseById(String id) {
-    return (select(workoutExercises)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
+    return (select(
+      workoutExercises,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
   }
 
   Future<void> markExerciseSynced(String id) {

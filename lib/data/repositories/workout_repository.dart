@@ -35,11 +35,26 @@ class WorkoutRepository {
     );
   }
 
+  Stream<List<WorkoutExercise>> watchExercisesForUser(String userId) {
+    return _workoutDao.watchExercisesForUser(userId);
+  }
+
   Stream<List<WorkoutExercise>> watchExercises(
     String userId,
     String workoutId,
   ) {
     return _workoutDao.watchExercisesForWorkout(userId, workoutId);
+  }
+
+  Future<Workout?> getWorkoutById(String workoutId) {
+    return _workoutDao.getById(workoutId);
+  }
+
+  Future<List<WorkoutExercise>> getExercisesForWorkout(
+    String userId,
+    String workoutId,
+  ) {
+    return _workoutDao.watchExercisesForWorkout(userId, workoutId).first;
   }
 
   Future<Result<String>> addWorkout({
@@ -109,6 +124,82 @@ class WorkoutRepository {
       write: () => _workoutDao.softDeleteWorkout(workoutId),
       onSyncTrigger: _onSyncRequested,
       errorMessage: 'Unable to delete workout locally.',
+    );
+  }
+
+  Future<Result<void>> restoreWorkout(String workoutId) {
+    return guardLocalWrite(
+      write: () => _workoutDao.restoreWorkout(workoutId),
+      onSyncTrigger: _onSyncRequested,
+      errorMessage: 'Unable to restore workout locally.',
+    );
+  }
+
+  /// Saves a workout and its exercises atomically in a single Drift transaction.
+  Future<Result<String>> saveWorkoutWithExercises({
+    required String userId,
+    Workout? existingWorkout,
+    required String name,
+    required WorkoutType type,
+    required int durationMin,
+    required DateTime performedAt,
+    String? notes,
+    required List<WorkoutExerciseInput> exercises,
+    List<String> removedExerciseIds = const [],
+  }) {
+    final now = DateTime.now();
+    final workoutId = existingWorkout?.id ?? _uuid.v4();
+    final trimmedNotes = notes?.trim();
+
+    return guardLocalWrite(
+      write: () async {
+        final workoutCompanion = WorkoutsCompanion(
+          id: Value(workoutId),
+          userId: Value(userId),
+          name: Value(name.trim()),
+          type: Value(type),
+          durationMin: Value(durationMin),
+          notes: Value(
+            trimmedNotes == null || trimmedNotes.isEmpty ? null : trimmedNotes,
+          ),
+          performedAt: Value(performedAt),
+          createdAt: Value(existingWorkout?.createdAt ?? now),
+          updatedAt: Value(now),
+          isDeleted: const Value(false),
+          syncStatus: const Value(SyncStatus.pending),
+        );
+
+        final exerciseCompanions = <WorkoutExercisesCompanion>[];
+        for (var i = 0; i < exercises.length; i++) {
+          final item = exercises[i];
+          exerciseCompanions.add(
+            WorkoutExercisesCompanion(
+              id: Value(item.id ?? _uuid.v4()),
+              userId: Value(userId),
+              workoutId: Value(workoutId),
+              name: Value(item.name.trim()),
+              sets: Value(item.sets),
+              reps: Value(item.reps),
+              weightKg: Value(item.weightKg),
+              orderIndex: Value(i),
+              createdAt: Value(item.createdAt ?? now),
+              updatedAt: Value(now),
+              isDeleted: const Value(false),
+              syncStatus: const Value(SyncStatus.pending),
+            ),
+          );
+        }
+
+        await _workoutDao.saveWorkoutWithExercises(
+          workout: workoutCompanion,
+          exercisesToUpsert: exerciseCompanions,
+          exerciseIdsToDelete: removedExerciseIds,
+          timestamp: now,
+        );
+        return workoutId;
+      },
+      onSyncTrigger: _onSyncRequested,
+      errorMessage: 'Unable to save workout locally.',
     );
   }
 
@@ -184,4 +275,23 @@ class WorkoutRepository {
       errorMessage: 'Unable to delete exercise locally.',
     );
   }
+}
+
+/// Input payload for saving an exercise inside [WorkoutRepository.saveWorkoutWithExercises].
+class WorkoutExerciseInput {
+  const WorkoutExerciseInput({
+    this.id,
+    this.createdAt,
+    required this.name,
+    required this.sets,
+    required this.reps,
+    required this.weightKg,
+  });
+
+  final String? id;
+  final DateTime? createdAt;
+  final String name;
+  final int sets;
+  final int reps;
+  final double weightKg;
 }
