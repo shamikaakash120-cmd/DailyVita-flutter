@@ -53,6 +53,16 @@ class WaterLogsDao extends DatabaseAccessor<AppDatabase>
     );
   }
 
+  Future<void> restoreWaterLog(String id, {DateTime? restoredAt}) {
+    return (update(waterLogs)..where((t) => t.id.equals(id))).write(
+      WaterLogsCompanion(
+        isDeleted: const Value(false),
+        updatedAt: Value(restoredAt ?? DateTime.now()),
+        syncStatus: const Value(SyncStatus.pending),
+      ),
+    );
+  }
+
   Future<List<WaterLog>> getPendingSync(String userId) {
     return (select(waterLogs)
           ..where(

@@ -89,4 +89,32 @@ class SleepRepository {
       errorMessage: 'Unable to delete sleep log locally.',
     );
   }
+
+  /// Enforces one sleep entry per calendar day by updating any existing log
+  /// for [date] or inserting a new one if none exists.
+  Future<Result<String>> saveSleepForDay({
+    required String userId,
+    required double hours,
+    required DateTime date,
+  }) async {
+    final existingList = await watchSleepLogsForDay(userId, date).first;
+    if (existingList.isNotEmpty) {
+      final existing = existingList.first;
+      final res = await updateSleepLog(
+        existing: existing,
+        hours: hours,
+        loggedAt: existing.loggedAt,
+      );
+      return res.when(
+        success: (_) => Success(existing.id),
+        failure: (err) => Failure(err),
+      );
+    }
+
+    return logSleep(
+      userId: userId,
+      hours: hours,
+      loggedAt: date,
+    );
+  }
 }

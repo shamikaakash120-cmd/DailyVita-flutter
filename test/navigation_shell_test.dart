@@ -3,6 +3,7 @@ import 'package:daily_vita/data/repositories/auth_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
 import 'package:daily_vita/domain/services/wellness_score_service.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
+import 'package:daily_vita/presentation/habits/habits_view_model.dart';
 import 'package:daily_vita/presentation/nutrition/nutrition_view_model.dart';
 import 'package:daily_vita/presentation/workouts/workout_list_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
@@ -61,6 +62,19 @@ void main() {
               selectedDate: DateTime(2026, 12, 2),
               meals: const [],
               goals: null,
+            ),
+          ),
+        ),
+        habitsStateProvider.overrideWith(
+          (_) => Stream.value(
+            HabitsViewModel.buildState(
+              waterLogs: const [],
+              sleepLogs: const [],
+              goals: null,
+              workouts: const [],
+              meals: const [],
+              completions: const [],
+              now: DateTime(2026, 12, 2),
             ),
           ),
         ),
