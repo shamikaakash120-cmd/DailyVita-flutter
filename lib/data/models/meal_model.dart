@@ -1,0 +1,120 @@
+import 'package:drift/drift.dart';
+
+import '../../domain/entities/sync_metadata.dart';
+import '../local/app_database.dart';
+import '../local/tables.dart';
+import 'firestore_mapper_utils.dart';
+
+/// Firestore <-> Drift mapper model for [Meal].
+class MealModel {
+  const MealModel({
+    required this.id,
+    required this.userId,
+    required this.name,
+    required this.mealType,
+    required this.calories,
+    this.proteinG = 0.0,
+    this.carbsG = 0.0,
+    this.fatG = 0.0,
+    this.notes,
+    required this.loggedAt,
+    required this.createdAt,
+    required this.updatedAt,
+    this.isDeleted = false,
+    this.syncStatus = SyncStatus.synced,
+  });
+
+  final String id;
+  final String userId;
+  final String name;
+  final MealType mealType;
+  final int calories;
+  final double proteinG;
+  final double carbsG;
+  final double fatG;
+  final String? notes;
+  final DateTime loggedAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isDeleted;
+  final SyncStatus syncStatus;
+
+  factory MealModel.fromDrift(Meal row) {
+    return MealModel(
+      id: row.id,
+      userId: row.userId,
+      name: row.name,
+      mealType: row.mealType,
+      calories: row.calories,
+      proteinG: row.proteinG,
+      carbsG: row.carbsG,
+      fatG: row.fatG,
+      notes: row.notes,
+      loggedAt: row.loggedAt,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      isDeleted: row.isDeleted,
+      syncStatus: row.syncStatus,
+    );
+  }
+
+  factory MealModel.fromMap(Map<String, dynamic> map) {
+    return MealModel(
+      id: FirestoreMapperUtils.parseString(map['id']),
+      userId: FirestoreMapperUtils.parseString(map['userId']),
+      name: FirestoreMapperUtils.parseString(map['name']),
+      mealType: FirestoreMapperUtils.parseEnum(
+        map['mealType'],
+        MealType.values,
+        MealType.snack,
+      ),
+      calories: FirestoreMapperUtils.parseInt(map['calories']),
+      proteinG: FirestoreMapperUtils.parseDouble(map['proteinG']),
+      carbsG: FirestoreMapperUtils.parseDouble(map['carbsG']),
+      fatG: FirestoreMapperUtils.parseDouble(map['fatG']),
+      notes: FirestoreMapperUtils.parseNullableString(map['notes']),
+      loggedAt: FirestoreMapperUtils.parseTimestamp(map['loggedAt']),
+      createdAt: FirestoreMapperUtils.parseTimestamp(map['createdAt']),
+      updatedAt: FirestoreMapperUtils.parseTimestamp(map['updatedAt']),
+      isDeleted: FirestoreMapperUtils.parseBool(map['isDeleted']),
+      syncStatus: SyncStatus.synced,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'id': id,
+      'userId': userId,
+      'name': name,
+      'mealType': mealType.name,
+      'calories': calories,
+      'proteinG': proteinG,
+      'carbsG': carbsG,
+      'fatG': fatG,
+      'notes': notes,
+      'loggedAt': FirestoreMapperUtils.toTimestamp(loggedAt),
+      'createdAt': FirestoreMapperUtils.toTimestamp(createdAt),
+      'updatedAt': FirestoreMapperUtils.toTimestamp(updatedAt),
+      'isDeleted': isDeleted,
+    };
+  }
+
+  MealsCompanion toDrift() {
+    return MealsCompanion.insert(
+      id: id,
+      userId: userId,
+      name: name,
+      mealType: mealType,
+      calories: calories,
+      proteinG: Value(proteinG),
+      carbsG: Value(carbsG),
+      fatG: Value(fatG),
+      notes: FirestoreMapperUtils.nullableValue(notes),
+      loggedAt: loggedAt,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      isDeleted: Value(isDeleted),
+      syncStatus: Value(syncStatus),
+    );
+  }
+}

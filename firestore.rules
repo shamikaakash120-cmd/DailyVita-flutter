@@ -1,19 +1,181 @@
 rules_version = '2';
 
+// ===============================================================
+// Assumed Data Model (DailyVita)
+// ===============================================================
+// All user data is scoped under /users/{uid}/:
+// - workouts/{id}: id, userId, name, type, durationMin, notes?, performedAt, createdAt, updatedAt, isDeleted
+// - workoutExercises/{id}: id, userId, workoutId, name, sets, reps, weightKg, orderIndex, createdAt, updatedAt, isDeleted
+// - meals/{id}: id, userId, name, mealType, calories (1..5000), proteinG, carbsG, fatG, notes?, loggedAt, createdAt, updatedAt, isDeleted
+// - waterLogs/{id}: id, userId, glasses, loggedAt, createdAt, updatedAt, isDeleted
+// - sleepLogs/{id}: id, userId, hours, loggedAt, createdAt, updatedAt, isDeleted
+// - moodEntries/{id}: id, userId, mood (1..5), energy (1..5), note?, loggedAt, createdAt, updatedAt, isDeleted
+// - habitCompletions/{id}: id, userId, habitKey, date, createdAt, updatedAt, isDeleted
+// - settings/goals: id, userId, calorieGoal, waterGoal, sleepGoal, createdAt, updatedAt, isDeleted
+
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // This rule allows anyone with your Firestore database reference to view, edit,
-    // and delete all data in your Firestore database. It is useful for getting
-    // started, but it is configured to expire after 30 days because it
-    // leaves your app open to attackers. At that time, all client
-    // requests to your Firestore database will be denied.
-    //
-    // Make sure to write security rules for your app before that time, or else
-    // all client requests to your Firestore database will be denied until you Update
-    // your rules
+    // Default deny across the entire database.
     match /{document=**} {
-      allow read, write: if request.time < timestamp.date(2027, 1, 1);
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function hasValidSyncFields(data, uid) {
+      return data.id is string
+          && data.id.size() > 0
+          && data.userId is string
+          && data.userId == uid
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp
+          && data.isDeleted is bool;
+    }
+
+    function isValidWorkout(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.name is string
+          && data.name.size() > 0
+          && data.type in ['strength', 'cardio', 'home']
+          && data.durationMin is int
+          && data.durationMin > 0
+          && data.performedAt is timestamp;
+    }
+
+    function isValidWorkoutExercise(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.workoutId is string
+          && data.workoutId.size() > 0
+          && data.name is string
+          && data.name.size() > 0
+          && data.sets is int
+          && data.sets > 0
+          && data.reps is int
+          && data.reps > 0
+          && data.weightKg is number
+          && data.weightKg >= 0
+          && data.orderIndex is int
+          && data.orderIndex >= 0;
+    }
+
+    function isValidMeal(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.name is string
+          && data.name.size() > 0
+          && data.mealType in ['breakfast', 'lunch', 'dinner', 'snack']
+          && data.calories is int
+          && data.calories >= 1
+          && data.calories <= 5000
+          && data.proteinG is number
+          && data.proteinG >= 0
+          && data.carbsG is number
+          && data.carbsG >= 0
+          && data.fatG is number
+          && data.fatG >= 0
+          && data.loggedAt is timestamp;
+    }
+
+    function isValidWaterLog(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.glasses is int
+          && data.glasses >= 0
+          && data.loggedAt is timestamp;
+    }
+
+    function isValidSleepLog(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.hours is number
+          && data.hours >= 0
+          && data.hours <= 24
+          && data.loggedAt is timestamp;
+    }
+
+    function isValidMoodEntry(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.mood is int
+          && data.mood >= 1
+          && data.mood <= 5
+          && data.energy is int
+          && data.energy >= 1
+          && data.energy <= 5
+          && data.loggedAt is timestamp;
+    }
+
+    function isValidHabitCompletion(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.habitKey is string
+          && data.habitKey.size() > 0
+          && data.date is timestamp;
+    }
+
+    function isValidUserGoals(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.calorieGoal is int
+          && data.calorieGoal >= 1
+          && data.calorieGoal <= 10000
+          && data.waterGoal is int
+          && data.waterGoal >= 1
+          && data.sleepGoal is number
+          && data.sleepGoal > 0
+          && data.sleepGoal <= 24;
+    }
+
+    match /users/{uid} {
+      allow read, write: if isOwner(uid);
+
+      match /workouts/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidWorkout(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /workoutExercises/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidWorkoutExercise(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /meals/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidMeal(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /waterLogs/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidWaterLog(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /sleepLogs/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidSleepLog(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /moodEntries/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidMoodEntry(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /habitCompletions/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidHabitCompletion(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /settings/goals {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidUserGoals(request.resource.data, uid);
+        allow delete: if false;
+      }
     }
   }
 }

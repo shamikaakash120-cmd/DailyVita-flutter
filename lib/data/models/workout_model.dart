@@ -1,62 +1,102 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:drift/drift.dart';
 
 import '../../domain/entities/sync_metadata.dart';
 import '../local/app_database.dart';
 import '../local/tables.dart';
+import 'firestore_mapper_utils.dart';
 
-/// Serialization mapper between Drift [Workout] rows and Firestore documents.
+/// Firestore <-> Drift mapper model for [Workout].
 class WorkoutModel {
-  const WorkoutModel._();
+  const WorkoutModel({
+    required this.id,
+    required this.userId,
+    required this.name,
+    required this.type,
+    required this.durationMin,
+    this.notes,
+    required this.performedAt,
+    required this.createdAt,
+    required this.updatedAt,
+    this.isDeleted = false,
+    this.syncStatus = SyncStatus.synced,
+  });
 
-  static Map<String, dynamic> toFirestore(Workout workout) {
+  final String id;
+  final String userId;
+  final String name;
+  final WorkoutType type;
+  final int durationMin;
+  final String? notes;
+  final DateTime performedAt;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isDeleted;
+  final SyncStatus syncStatus;
+
+  factory WorkoutModel.fromDrift(Workout row) {
+    return WorkoutModel(
+      id: row.id,
+      userId: row.userId,
+      name: row.name,
+      type: row.type,
+      durationMin: row.durationMin,
+      notes: row.notes,
+      performedAt: row.performedAt,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      isDeleted: row.isDeleted,
+      syncStatus: row.syncStatus,
+    );
+  }
+
+  factory WorkoutModel.fromMap(Map<String, dynamic> map) {
+    return WorkoutModel(
+      id: FirestoreMapperUtils.parseString(map['id']),
+      userId: FirestoreMapperUtils.parseString(map['userId']),
+      name: FirestoreMapperUtils.parseString(map['name']),
+      type: FirestoreMapperUtils.parseEnum(
+        map['type'],
+        WorkoutType.values,
+        WorkoutType.strength,
+      ),
+      durationMin: FirestoreMapperUtils.parseInt(map['durationMin']),
+      notes: FirestoreMapperUtils.parseNullableString(map['notes']),
+      performedAt: FirestoreMapperUtils.parseTimestamp(map['performedAt']),
+      createdAt: FirestoreMapperUtils.parseTimestamp(map['createdAt']),
+      updatedAt: FirestoreMapperUtils.parseTimestamp(map['updatedAt']),
+      isDeleted: FirestoreMapperUtils.parseBool(map['isDeleted']),
+      syncStatus: SyncStatus.synced,
+    );
+  }
+
+  Map<String, dynamic> toMap() {
     return {
-      'id': workout.id,
-      'userId': workout.userId,
-      'name': workout.name,
-      'type': workout.type.name,
-      'durationMin': workout.durationMin,
-      'notes': workout.notes,
-      'performedAt': Timestamp.fromDate(workout.performedAt.toUtc()),
-      'createdAt': Timestamp.fromDate(workout.createdAt.toUtc()),
-      'updatedAt': Timestamp.fromDate(workout.updatedAt.toUtc()),
-      'isDeleted': workout.isDeleted,
+      'id': id,
+      'userId': userId,
+      'name': name,
+      'type': type.name,
+      'durationMin': durationMin,
+      'notes': notes,
+      'performedAt': FirestoreMapperUtils.toTimestamp(performedAt),
+      'createdAt': FirestoreMapperUtils.toTimestamp(createdAt),
+      'updatedAt': FirestoreMapperUtils.toTimestamp(updatedAt),
+      'isDeleted': isDeleted,
     };
   }
 
-  static WorkoutsCompanion fromFirestore(Map<String, dynamic> data) {
-    final rawType = data['type'] as String? ?? WorkoutType.strength.name;
-    final parsedType = WorkoutType.values.firstWhere(
-      (t) => t.name == rawType,
-      orElse: () => WorkoutType.strength,
-    );
-
+  WorkoutsCompanion toDrift() {
     return WorkoutsCompanion.insert(
-      id: data['id'] as String,
-      userId: data['userId'] as String,
-      name: data['name'] as String,
-      type: parsedType,
-      durationMin: (data['durationMin'] as num).toInt(),
-      notes: ValueOrNull.of(data['notes'] as String?),
-      performedAt: _parseTimestamp(data['performedAt']),
-      createdAt: _parseTimestamp(data['createdAt']),
-      updatedAt: _parseTimestamp(data['updatedAt']),
-      isDeleted: Value((data['isDeleted'] as bool?) ?? false),
-      syncStatus: const Value(SyncStatus.synced),
+      id: id,
+      userId: userId,
+      name: name,
+      type: type,
+      durationMin: durationMin,
+      notes: FirestoreMapperUtils.nullableValue(notes),
+      performedAt: performedAt,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      isDeleted: Value(isDeleted),
+      syncStatus: Value(syncStatus),
     );
   }
-
-  static DateTime _parseTimestamp(Object? raw) {
-    if (raw is Timestamp) return raw.toDate().toLocal();
-    if (raw is String) return DateTime.parse(raw).toLocal();
-    return DateTime.now();
-  }
-}
-
-/// Small Drift helper to keep nullable [Value] construction concise.
-class ValueOrNull {
-  const ValueOrNull._();
-
-  static Value<T?> of<T>(T? value) =>
-      value == null ? const Value.absent() : Value(value);
 }
