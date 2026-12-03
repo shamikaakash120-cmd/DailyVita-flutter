@@ -241,14 +241,17 @@ class _WaterCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Water today',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: colors.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  'Water today',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              if (state.isWaterGoalReached)
+              if (state.isWaterGoalReached) ...[
+                const SizedBox(width: 8),
                 Text(
                   'Goal reached',
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -256,6 +259,7 @@ class _WaterCard extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 6),

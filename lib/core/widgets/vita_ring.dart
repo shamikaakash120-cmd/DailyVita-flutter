@@ -47,6 +47,7 @@ class _VitaRingState extends State<VitaRing> {
     final effectiveProgressColor = widget.progressColor ?? colors.primary;
     final target = _clampedTarget;
     final targetInt = target.round();
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Semantics(
       container: true,
@@ -56,8 +57,13 @@ class _VitaRingState extends State<VitaRing> {
           width: widget.size,
           height: widget.size,
           child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: _previousValue, end: target),
-            duration: const Duration(milliseconds: 800),
+            tween: Tween<double>(
+              begin: reduceMotion ? target : _previousValue,
+              end: target,
+            ),
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 800),
             curve: Curves.easeOutCubic,
             builder: (context, animatedValue, _) {
               return CustomPaint(

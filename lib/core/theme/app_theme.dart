@@ -142,6 +142,14 @@ class AppTheme {
           ),
         ),
       ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          minimumSize: const Size(
+            AppConstants.minTouchTarget,
+            AppConstants.minTouchTarget,
+          ),
+        ),
+      ),
       chipTheme: ChipThemeData(
         backgroundColor: colorScheme.surface,
         selectedColor: colorScheme.primaryContainer,

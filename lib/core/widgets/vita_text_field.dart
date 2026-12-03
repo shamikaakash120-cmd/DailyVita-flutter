@@ -7,33 +7,39 @@ class VitaTextField extends StatefulWidget {
     super.key,
     required this.label,
     this.controller,
+    this.focusNode,
     this.hintText,
     this.errorText,
     this.validator,
     this.keyboardType,
     this.textInputAction,
+    this.autofillHints,
     this.prefixIcon,
     this.isPassword = false,
     this.enabled = true,
     this.maxLines = 1,
     this.maxLength,
     this.onChanged,
+    this.onFieldSubmitted,
     this.semanticLabel,
   });
 
   final String label;
   final TextEditingController? controller;
+  final FocusNode? focusNode;
   final String? hintText;
   final String? errorText;
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
   final IconData? prefixIcon;
   final bool isPassword;
   final bool enabled;
   final int maxLines;
   final int? maxLength;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onFieldSubmitted;
   final String? semanticLabel;
 
   @override
@@ -71,14 +77,17 @@ class _VitaTextFieldState extends State<VitaTextField> {
           const SizedBox(height: 8),
           TextFormField(
             controller: widget.controller,
+            focusNode: widget.focusNode,
             validator: widget.validator,
             keyboardType: widget.keyboardType,
             textInputAction: widget.textInputAction,
+            autofillHints: widget.autofillHints,
             obscureText: widget.isPassword ? _obscureText : false,
             enabled: widget.enabled,
             maxLines: widget.isPassword ? 1 : widget.maxLines,
             maxLength: widget.maxLength,
             onChanged: widget.onChanged,
+            onFieldSubmitted: widget.onFieldSubmitted,
             decoration: InputDecoration(
               hintText: widget.hintText,
               errorText: widget.errorText,

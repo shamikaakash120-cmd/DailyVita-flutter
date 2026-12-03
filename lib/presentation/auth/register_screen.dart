@@ -23,6 +23,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _nameFocus = FocusNode();
+  final _emailFocus = FocusNode();
+  final _passwordFocus = FocusNode();
+  final _confirmFocus = FocusNode();
   bool _submitted = false;
 
   @override
@@ -31,6 +35,10 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _nameFocus.dispose();
+    _emailFocus.dispose();
+    _passwordFocus.dispose();
+    _confirmFocus.dispose();
     super.dispose();
   }
 
@@ -38,7 +46,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!_submitted) {
       setState(() => _submitted = true);
     }
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      if (FormValidators.fullName(_nameController.text) != null) {
+        _nameFocus.requestFocus();
+      } else if (FormValidators.email(_emailController.text) != null) {
+        _emailFocus.requestFocus();
+      } else if (FormValidators.password(_passwordController.text) != null) {
+        _passwordFocus.requestFocus();
+      } else {
+        _confirmFocus.requestFocus();
+      }
+      return;
+    }
+    FocusScope.of(context).unfocus();
 
     final ok = await ref.read(authNotifierProvider.notifier).register(
           name: _nameController.text,
@@ -96,55 +116,71 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   const SizedBox(height: 20),
                   VitaCard(
                     padding: const EdgeInsets.all(24),
-                    child: Form(
-                      key: _formKey,
-                      autovalidateMode: _submitted
-                          ? AutovalidateMode.onUserInteraction
-                          : AutovalidateMode.disabled,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          VitaTextField(
-                            label: 'Full name',
-                            controller: _nameController,
-                            hintText: 'Alex Morgan',
-                            textInputAction: TextInputAction.next,
-                            prefixIcon: Icons.person_outline,
-                            enabled: !isLoading,
-                            validator: FormValidators.fullName,
-                          ),
-                          const SizedBox(height: 16),
-                          VitaTextField(
-                            label: 'Email',
-                            controller: _emailController,
-                            hintText: 'you@example.com',
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            prefixIcon: Icons.email_outlined,
-                            enabled: !isLoading,
-                            validator: FormValidators.email,
-                          ),
+                    child: AutofillGroup(
+                      child: Form(
+                        key: _formKey,
+                        autovalidateMode: _submitted
+                            ? AutovalidateMode.onUserInteraction
+                            : AutovalidateMode.disabled,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            VitaTextField(
+                              label: 'Full name',
+                              controller: _nameController,
+                              focusNode: _nameFocus,
+                              hintText: 'Alex Morgan',
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [AutofillHints.name],
+                              prefixIcon: Icons.person_outline,
+                              enabled: !isLoading,
+                              onFieldSubmitted: (_) =>
+                                  _emailFocus.requestFocus(),
+                              validator: FormValidators.fullName,
+                            ),
+                            const SizedBox(height: 16),
+                            VitaTextField(
+                              label: 'Email',
+                              controller: _emailController,
+                              focusNode: _emailFocus,
+                              hintText: 'you@example.com',
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              autofillHints: const [AutofillHints.email],
+                              prefixIcon: Icons.email_outlined,
+                              enabled: !isLoading,
+                              onFieldSubmitted: (_) =>
+                                  _passwordFocus.requestFocus(),
+                              validator: FormValidators.email,
+                            ),
                           const SizedBox(height: 16),
                           VitaTextField(
                             label: 'Password',
                             controller: _passwordController,
+                            focusNode: _passwordFocus,
                             hintText: 'Min 8 characters with a number',
                             isPassword: true,
                             textInputAction: TextInputAction.next,
+                            autofillHints: const [AutofillHints.newPassword],
                             prefixIcon: Icons.lock_outline,
                             enabled: !isLoading,
+                            onFieldSubmitted: (_) =>
+                                _confirmFocus.requestFocus(),
                             validator: FormValidators.password,
                           ),
                           const SizedBox(height: 16),
                           VitaTextField(
                             label: 'Confirm password',
                             controller: _confirmPasswordController,
+                            focusNode: _confirmFocus,
                             hintText: 'Re-enter your password',
                             isPassword: true,
                             textInputAction: TextInputAction.done,
+                            autofillHints: const [AutofillHints.newPassword],
                             prefixIcon: Icons.lock_outline,
                             enabled: !isLoading,
+                            onFieldSubmitted: (_) => _submit(),
                             validator: (value) => FormValidators.confirmPassword(
                               value,
                               _passwordController.text,
@@ -159,6 +195,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ],
                       ),
                     ),
+                  ),
                   ),
                   const SizedBox(height: 16),
                   Center(

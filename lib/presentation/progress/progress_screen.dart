@@ -87,7 +87,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
         data: (state) {
           if (!state.hasAnyData) {
             return Center(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(20),
                 child: VitaEmptyState(
                   icon: Icons.insights_outlined,

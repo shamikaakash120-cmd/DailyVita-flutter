@@ -9,7 +9,6 @@ import '../../core/widgets/vita_button.dart';
 import '../../core/widgets/vita_card.dart';
 import '../../core/widgets/vita_sync_chip.dart';
 import '../../core/widgets/vita_text_field.dart';
-import '../../providers/app_providers.dart';
 import 'profile_view_model.dart';
 
 /// Profile & Settings screen for account, daily goals, preferences, sync, and logout.
@@ -318,54 +317,62 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           children: [
             VitaCard(
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colors.primaryContainer,
-                      border: Border.all(color: colors.primary, width: 1.5),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      state.initial,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.primary,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          state.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: colors.primaryContainer,
+                          border: Border.all(color: colors.primary, width: 1.5),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          state.initial,
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
+                            color: colors.primary,
                           ),
                         ),
-                        if (state.email.isNotEmpty)
-                          Text(
-                            state.email,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              state.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
+                            if (state.email.isNotEmpty)
+                              Text(
+                                state.email,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  TextButton(
-                    onPressed: () =>
-                        _openEditNameDialog(context, state.displayName),
-                    child: const Text('Edit name'),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () =>
+                          _openEditNameDialog(context, state.displayName),
+                      child: const Text('Edit name'),
+                    ),
                   ),
                 ],
               ),
@@ -536,15 +543,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       segments: const [
                         ButtonSegment(
                           value: ThemeMode.system,
-                          label: Text('System'),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('System'),
+                          ),
                         ),
                         ButtonSegment(
                           value: ThemeMode.light,
-                          label: Text('Light'),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Light'),
+                          ),
                         ),
                         ButtonSegment(
                           value: ThemeMode.dark,
-                          label: Text('Dark'),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('Dark'),
+                          ),
                         ),
                       ],
                       selected: {state.themeMode},
@@ -560,42 +576,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: SegmentedButton<WeightUnit>(
-                          segments: const [
-                            ButtonSegment(
-                              value: WeightUnit.kg,
-                              label: Text('kg'),
-                            ),
-                            ButtonSegment(
-                              value: WeightUnit.lb,
-                              label: Text('lb'),
-                            ),
-                          ],
-                          selected: {state.units.weightUnit},
-                          onSelectionChanged: (s) =>
-                              actions.setWeightUnit(s.first),
-                        ),
+                      SegmentedButton<WeightUnit>(
+                        segments: const [
+                          ButtonSegment(
+                            value: WeightUnit.kg,
+                            label: Text('kg'),
+                          ),
+                          ButtonSegment(
+                            value: WeightUnit.lb,
+                            label: Text('lb'),
+                          ),
+                        ],
+                        selected: {state.units.weightUnit},
+                        onSelectionChanged: (s) =>
+                            actions.setWeightUnit(s.first),
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: SegmentedButton<DistanceUnit>(
-                          segments: const [
-                            ButtonSegment(
-                              value: DistanceUnit.km,
-                              label: Text('km'),
-                            ),
-                            ButtonSegment(
-                              value: DistanceUnit.mi,
-                              label: Text('mi'),
-                            ),
-                          ],
-                          selected: {state.units.distanceUnit},
-                          onSelectionChanged: (s) =>
-                              actions.setDistanceUnit(s.first),
-                        ),
+                      const SizedBox(height: 8),
+                      SegmentedButton<DistanceUnit>(
+                        segments: const [
+                          ButtonSegment(
+                            value: DistanceUnit.km,
+                            label: Text('km'),
+                          ),
+                          ButtonSegment(
+                            value: DistanceUnit.mi,
+                            label: Text('mi'),
+                          ),
+                        ],
+                        selected: {state.units.distanceUnit},
+                        onSelectionChanged: (s) =>
+                            actions.setDistanceUnit(s.first),
                       ),
                     ],
                   ),
@@ -728,16 +741,23 @@ class _GoalRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                Text(
-                  value,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 4),

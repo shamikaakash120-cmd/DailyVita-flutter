@@ -52,6 +52,15 @@ class _StaggeredRevealState extends State<StaggeredReveal>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _timer?.cancel();
+      _controller.value = 1.0;
+    }
+  }
+
+  @override
   void dispose() {
     _timer?.cancel();
     _controller.dispose();

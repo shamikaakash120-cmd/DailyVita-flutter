@@ -31,7 +31,7 @@ class AppColors {
   // Semantic status accents (Light)
   static const Color success = Color(0xFF1E7E52);
   static const Color successTint = Color(0xFFE3F5EC);
-  static const Color warning = Color(0xFFB26A00);
+  static const Color warning = Color(0xFF8C4F00);
   static const Color warningTint = Color(0xFFFFF3E0);
 
   // Semantic status accents (Dark)
