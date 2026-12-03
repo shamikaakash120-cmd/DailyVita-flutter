@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/services/notification_service.dart';
+import '../core/utils/units_formatter.dart';
 import '../data/local/app_database.dart';
 import '../data/local/daos/habits_dao.dart';
 import '../data/local/daos/meals_dao.dart';
@@ -235,6 +237,7 @@ final Provider<AuthRepository> authRepositoryProvider =
     ref.watch(goalsRepositoryProvider),
     onLogout: () async {
       await ref.read(syncServiceProvider).dispose();
+      await ref.read(notificationServiceProvider).cancelAll();
     },
   );
 });
@@ -361,4 +364,80 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
 
 final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
   ThemeModeNotifier.new,
+);
+
+// ---------------------------------------------------------------------------
+// Units & Reminders
+// ---------------------------------------------------------------------------
+
+/// Persists display unit preferences (kg/lb, km/mi) in [SharedPreferences].
+class UnitsNotifier extends Notifier<UnitsPreference> {
+  static const String _weightKey = 'daily_vita_weight_unit';
+  static const String _distanceKey = 'daily_vita_distance_unit';
+
+  @override
+  UnitsPreference build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    final weightRaw = prefs?.getString(_weightKey);
+    final distanceRaw = prefs?.getString(_distanceKey);
+    return UnitsPreference(
+      weightUnit: WeightUnit.values.firstWhere(
+        (u) => u.name == weightRaw,
+        orElse: () => WeightUnit.kg,
+      ),
+      distanceUnit: DistanceUnit.values.firstWhere(
+        (u) => u.name == distanceRaw,
+        orElse: () => DistanceUnit.km,
+      ),
+    );
+  }
+
+  Future<void> setWeightUnit(WeightUnit unit) async {
+    state = state.copyWith(weightUnit: unit);
+    await ref.read(sharedPreferencesProvider)?.setString(_weightKey, unit.name);
+  }
+
+  Future<void> setDistanceUnit(DistanceUnit unit) async {
+    state = state.copyWith(distanceUnit: unit);
+    await ref
+        .read(sharedPreferencesProvider)
+        ?.setString(_distanceKey, unit.name);
+  }
+}
+
+final unitsProvider = NotifierProvider<UnitsNotifier, UnitsPreference>(
+  UnitsNotifier.new,
+);
+
+final notificationServiceProvider = Provider<NotificationService>((ref) {
+  return NotificationService();
+});
+
+/// Persists reminder settings in [SharedPreferences] and syncs local schedules.
+class ReminderSettingsNotifier extends Notifier<ReminderSettings> {
+  static const String storageKey = 'daily_vita_reminder_settings';
+
+  @override
+  ReminderSettings build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return ReminderSettings.decode(prefs?.getString(storageKey));
+  }
+
+  Future<void> updateSettings(
+    ReminderSettings next, {
+    bool syncNotifications = true,
+  }) async {
+    state = next;
+    await ref
+        .read(sharedPreferencesProvider)
+        ?.setString(storageKey, next.encode());
+    if (syncNotifications) {
+      await ref.read(notificationServiceProvider).syncReminders(next);
+    }
+  }
+}
+
+final reminderSettingsProvider =
+    NotifierProvider<ReminderSettingsNotifier, ReminderSettings>(
+  ReminderSettingsNotifier.new,
 );

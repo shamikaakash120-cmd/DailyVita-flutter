@@ -1,32 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/units_formatter.dart';
 import '../../../core/validators/form_validators.dart';
 import '../../../core/widgets/vita_button.dart';
 import '../../../core/widgets/vita_text_field.dart';
+import '../../../providers/app_providers.dart';
 import '../workout_form_view_model.dart';
 
 /// Modal bottom sheet for adding or editing a single [ExerciseDraft].
-class ExerciseEditorSheet extends StatefulWidget {
+class ExerciseEditorSheet extends ConsumerStatefulWidget {
   const ExerciseEditorSheet({super.key, this.initial});
 
   final ExerciseDraft? initial;
 
   @override
-  State<ExerciseEditorSheet> createState() => _ExerciseEditorSheetState();
+  ConsumerState<ExerciseEditorSheet> createState() =>
+      _ExerciseEditorSheetState();
 }
 
-class _ExerciseEditorSheetState extends State<ExerciseEditorSheet> {
+class _ExerciseEditorSheetState extends ConsumerState<ExerciseEditorSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameController;
   late final TextEditingController _setsController;
   late final TextEditingController _repsController;
   late final TextEditingController _weightController;
+  late final WeightUnit _unit;
   bool _submitted = false;
 
   @override
   void initState() {
     super.initState();
+    _unit = ref.read(unitsProvider).weightUnit;
     final initial = widget.initial;
     _nameController = TextEditingController(text: initial?.name ?? '');
     _setsController = TextEditingController(
@@ -37,9 +43,11 @@ class _ExerciseEditorSheetState extends State<ExerciseEditorSheet> {
     );
     _weightController = TextEditingController(
       text: initial != null
-          ? (initial.weightKg == initial.weightKg.roundToDouble()
-              ? '${initial.weightKg.toInt()}'
-              : '${initial.weightKg}')
+          ? UnitsFormatter.formatWeight(
+              initial.weightKg,
+              _unit,
+              includeUnit: false,
+            )
           : '0',
     );
   }
@@ -59,6 +67,9 @@ class _ExerciseEditorSheetState extends State<ExerciseEditorSheet> {
     }
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final enteredWeight = double.parse(_weightController.text.trim());
+    final weightKg = UnitsFormatter.displayToKg(enteredWeight, _unit);
+
     Navigator.of(context).pop(
       ExerciseDraft(
         id: widget.initial?.id,
@@ -66,9 +77,23 @@ class _ExerciseEditorSheetState extends State<ExerciseEditorSheet> {
         name: _nameController.text.trim(),
         sets: int.parse(_setsController.text.trim()),
         reps: int.parse(_repsController.text.trim()),
-        weightKg: double.parse(_weightController.text.trim()),
+        weightKg: weightKg,
       ),
     );
+  }
+
+  String? _validateWeight(String? value) {
+    if (_unit == WeightUnit.kg) {
+      return FormValidators.exerciseWeightKg(value);
+    }
+    if (value == null || value.trim().isEmpty) {
+      return 'Weight is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 0 || parsed > 1100) {
+      return 'Weight must be between 0 and 1100 lb';
+    }
+    return null;
   }
 
   @override
@@ -138,13 +163,13 @@ class _ExerciseEditorSheetState extends State<ExerciseEditorSheet> {
                 ),
                 const SizedBox(height: 12),
                 VitaTextField(
-                  label: 'Weight (kg)',
+                  label: 'Weight (${_unit.label})',
                   controller: _weightController,
-                  hintText: '0-500',
+                  hintText: _unit == WeightUnit.kg ? '0-500' : '0-1100',
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   textInputAction: TextInputAction.done,
-                  validator: FormValidators.exerciseWeightKg,
+                  validator: _validateWeight,
                 ),
                 const SizedBox(height: 20),
                 VitaButton(

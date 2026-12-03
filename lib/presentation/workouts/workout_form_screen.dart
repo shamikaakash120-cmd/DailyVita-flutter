@@ -12,6 +12,7 @@ import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_loader.dart';
 import '../../core/widgets/vita_text_field.dart';
 import '../../data/local/tables.dart';
+import '../../providers/app_providers.dart';
 import 'widgets/exercise_editor_sheet.dart';
 import 'workout_form_view_model.dart';
 
@@ -84,7 +85,10 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
         .setPerformedAt(combined);
   }
 
-  Future<void> _openExerciseSheet({int? editIndex, ExerciseDraft? initial}) async {
+  Future<void> _openExerciseSheet({
+    int? editIndex,
+    ExerciseDraft? initial,
+  }) async {
     final draft = await showModalBottomSheet<ExerciseDraft>(
       context: context,
       isScrollControlled: true,
@@ -141,9 +145,7 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete workout?'),
-        content: const Text(
-          'This workout will be removed from your log.',
-        ),
+        content: const Text('This workout will be removed from your log.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -167,9 +169,8 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
 
     result.when(
       success: (_) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Workout deleted')),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('Workout deleted')));
         context.pop();
       },
       failure: (error) {
@@ -236,295 +237,288 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
           child: state.isLoading
               ? const VitaLoader(message: 'Loading workout...')
               : state.loadError != null
-                  ? VitaErrorView(
-                      message: state.loadError!,
-                      onRetry: () => ref.invalidate(
-                        workoutFormProvider(widget.workoutId),
-                      ),
-                    )
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.all(AppConstants.pagePadding),
-                      child: Form(
-                        key: _formKey,
-                        autovalidateMode: _submitted
-                            ? AutovalidateMode.onUserInteraction
-                            : AutovalidateMode.disabled,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+              ? VitaErrorView(
+                  message: state.loadError!,
+                  onRetry: () =>
+                      ref.invalidate(workoutFormProvider(widget.workoutId)),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(AppConstants.pagePadding),
+                  child: Form(
+                    key: _formKey,
+                    autovalidateMode: _submitted
+                        ? AutovalidateMode.onUserInteraction
+                        : AutovalidateMode.disabled,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        VitaTextField(
+                          label: 'Workout name',
+                          controller: _nameController,
+                          hintText: 'e.g. Upper Body Push',
+                          enabled: !isBusy,
+                          onChanged: (v) => ref
+                              .read(
+                                workoutFormProvider(widget.workoutId).notifier,
+                              )
+                              .setName(v),
+                          validator: FormValidators.workoutName,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Type',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
                           children: [
-                            VitaTextField(
-                              label: 'Workout name',
-                              controller: _nameController,
-                              hintText: 'e.g. Upper Body Push',
-                              enabled: !isBusy,
-                              onChanged: (v) => ref
+                            VitaChip(
+                              label: 'Strength',
+                              selected: state.type == WorkoutType.strength,
+                              onSelected: (_) => ref
                                   .read(
                                     workoutFormProvider(widget.workoutId)
                                         .notifier,
                                   )
-                                  .setName(v),
-                              validator: FormValidators.workoutName,
+                                  .setType(WorkoutType.strength),
                             ),
-                            const SizedBox(height: 16),
+                            VitaChip(
+                              label: 'Cardio',
+                              selected: state.type == WorkoutType.cardio,
+                              onSelected: (_) => ref
+                                  .read(
+                                    workoutFormProvider(widget.workoutId)
+                                        .notifier,
+                                  )
+                                  .setType(WorkoutType.cardio),
+                            ),
+                            VitaChip(
+                              label: 'Home',
+                              selected: state.type == WorkoutType.home,
+                              onSelected: (_) => ref
+                                  .read(
+                                    workoutFormProvider(widget.workoutId)
+                                        .notifier,
+                                  )
+                                  .setType(WorkoutType.home),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        VitaTextField(
+                          label: 'Duration (minutes)',
+                          controller: _durationController,
+                          hintText: '1-600',
+                          keyboardType: TextInputType.number,
+                          enabled: !isBusy,
+                          onChanged: (v) => ref
+                              .read(
+                                workoutFormProvider(widget.workoutId).notifier,
+                              )
+                              .setDurationText(v),
+                          validator: FormValidators.workoutDuration,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Date & time performed',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        VitaCard(
+                          onTap: isBusy ? null : () => _pickDateTime(state),
+                          semanticLabel: 'Date performed: $dateLabel',
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.calendar_today_outlined,
+                                size: 20,
+                                color: colors.primary,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  dateLabel,
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                              ),
+                              Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        VitaTextField(
+                          label: 'Notes (optional)',
+                          controller: _notesController,
+                          hintText: 'How did the session feel?',
+                          maxLines: 3,
+                          enabled: !isBusy,
+                          onChanged: (v) => ref
+                              .read(
+                                workoutFormProvider(widget.workoutId).notifier,
+                              )
+                              .setNotes(v),
+                          validator: FormValidators.workoutNotes,
+                        ),
+                        const SizedBox(height: 20),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
                             Text(
-                              'Type',
-                              style: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w600,
+                              'Exercises',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                VitaChip(
-                                  label: 'Strength',
-                                  selected: state.type == WorkoutType.strength,
-                                  onSelected: (_) => ref
-                                      .read(
-                                        workoutFormProvider(widget.workoutId)
-                                            .notifier,
-                                      )
-                                      .setType(WorkoutType.strength),
-                                ),
-                                VitaChip(
-                                  label: 'Cardio',
-                                  selected: state.type == WorkoutType.cardio,
-                                  onSelected: (_) => ref
-                                      .read(
-                                        workoutFormProvider(widget.workoutId)
-                                            .notifier,
-                                      )
-                                      .setType(WorkoutType.cardio),
-                                ),
-                                VitaChip(
-                                  label: 'Home',
-                                  selected: state.type == WorkoutType.home,
-                                  onSelected: (_) => ref
-                                      .read(
-                                        workoutFormProvider(widget.workoutId)
-                                            .notifier,
-                                      )
-                                      .setType(WorkoutType.home),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            VitaTextField(
-                              label: 'Duration (minutes)',
-                              controller: _durationController,
-                              hintText: '1-600',
-                              keyboardType: TextInputType.number,
-                              enabled: !isBusy,
-                              onChanged: (v) => ref
-                                  .read(
-                                    workoutFormProvider(widget.workoutId)
-                                        .notifier,
-                                  )
-                                  .setDurationText(v),
-                              validator: FormValidators.workoutDuration,
-                            ),
-                            const SizedBox(height: 16),
                             Text(
-                              'Date & time performed',
+                              '${state.exercises.length}',
                               style: theme.textTheme.labelLarge?.copyWith(
-                                fontWeight: FontWeight.w600,
+                                color: colors.onSurfaceVariant,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            VitaCard(
-                              onTap:
-                                  isBusy ? null : () => _pickDateTime(state),
-                              semanticLabel: 'Date performed: $dateLabel',
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.calendar_today_outlined,
-                                    size: 20,
-                                    color: colors.primary,
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        if (state.exercises.isNotEmpty) ...[
+                          ReorderableListView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: state.exercises.length,
+                            onReorderItem: (oldIndex, newIndex) => ref
+                                .read(
+                                  workoutFormProvider(widget.workoutId)
+                                      .notifier,
+                                )
+                                .reorderExercises(oldIndex, newIndex),
+                            itemBuilder: (context, index) {
+                              final ex = state.exercises[index];
+                              return Padding(
+                                key: ValueKey('${ex.id ?? ex.name}_$index'),
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: VitaCard(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      dateLabel,
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                  ),
-                                  Icon(
-                                    Icons.edit_outlined,
-                                    size: 18,
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            VitaTextField(
-                              label: 'Notes (optional)',
-                              controller: _notesController,
-                              hintText: 'How did the session feel?',
-                              maxLines: 3,
-                              enabled: !isBusy,
-                              onChanged: (v) => ref
-                                  .read(
-                                    workoutFormProvider(widget.workoutId)
-                                        .notifier,
-                                  )
-                                  .setNotes(v),
-                              validator: FormValidators.workoutNotes,
-                            ),
-                            const SizedBox(height: 20),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Exercises',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  '${state.exercises.length}',
-                                  style: theme.textTheme.labelLarge?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            if (state.exercises.isNotEmpty) ...[
-                              ReorderableListView.builder(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: state.exercises.length,
-                                onReorderItem: (oldIndex, newIndex) => ref
-                                    .read(
-                                      workoutFormProvider(widget.workoutId)
-                                          .notifier,
-                                    )
-                                    .reorderExercises(oldIndex, newIndex),
-                                itemBuilder: (context, index) {
-                                  final ex = state.exercises[index];
-                                  return Padding(
-                                    key: ValueKey('${ex.id ?? ex.name}_$index'),
-                                    padding: const EdgeInsets.only(bottom: 8),
-                                    child: VitaCard(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      child: Row(
-                                        children: [
-                                          ReorderableDragStartListener(
-                                            index: index,
-                                            child: ConstrainedBox(
-                                              constraints: const BoxConstraints(
-                                                minWidth: 48,
-                                                minHeight: 48,
-                                              ),
-                                              child: Icon(
-                                                Icons.drag_handle,
-                                                color: colors.onSurfaceVariant,
-                                              ),
-                                            ),
+                                  child: Row(
+                                    children: [
+                                      ReorderableDragStartListener(
+                                        index: index,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            minWidth: 48,
+                                            minHeight: 48,
                                           ),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  ex.name,
-                                                  style: theme
-                                                      .textTheme.titleSmall
-                                                      ?.copyWith(
+                                          child: Icon(
+                                            Icons.drag_handle,
+                                            color: colors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              ex.name,
+                                              style: theme.textTheme.titleSmall
+                                                  ?.copyWith(
                                                     fontWeight: FontWeight.w600,
                                                   ),
-                                                ),
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  ex.summary,
-                                                  style: theme
-                                                      .textTheme.bodySmall
-                                                      ?.copyWith(
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              ex.formattedSummary(
+                                                ref
+                                                    .watch(unitsProvider)
+                                                    .weightUnit,
+                                              ),
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
                                                     color:
                                                         colors.onSurfaceVariant,
                                                   ),
-                                                ),
-                                              ],
                                             ),
-                                          ),
-                                          IconButton(
-                                            tooltip: 'Edit exercise',
-                                            icon: const Icon(Icons.edit_outlined),
-                                            onPressed: isBusy
-                                                ? null
-                                                : () => _openExerciseSheet(
-                                                      editIndex: index,
-                                                      initial: ex,
-                                                    ),
-                                          ),
-                                          IconButton(
-                                            tooltip: 'Remove exercise',
-                                            icon: Icon(
-                                              Icons.delete_outline,
-                                              color: colors.error,
-                                            ),
-                                            onPressed: isBusy
-                                                ? null
-                                                : () => ref
-                                                    .read(
-                                                      workoutFormProvider(
-                                                        widget.workoutId,
-                                                      ).notifier,
-                                                    )
-                                                    .removeExercise(index),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              const SizedBox(height: 8),
-                            ],
-                            VitaButton(
-                              label: '+ Add exercise',
-                              variant: VitaButtonVariant.outlined,
-                              onPressed:
-                                  isBusy ? null : () => _openExerciseSheet(),
-                            ),
-                            const SizedBox(height: 24),
-                            VitaButton(
-                              label: state.isEditMode
-                                  ? 'Save changes'
-                                  : 'Save workout',
-                              isLoading: state.isSaving,
-                              onPressed: isBusy ? null : _save,
-                            ),
-                            if (state.isEditMode) ...[
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                onPressed: isBusy ? null : _confirmAndDelete,
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: colors.error,
-                                  side: BorderSide(
-                                    color: colors.error,
-                                    width: 1.5,
-                                  ),
-                                  minimumSize: const Size(
-                                    double.infinity,
-                                    AppConstants.minTouchTarget,
+                                      IconButton(
+                                        tooltip: 'Edit exercise',
+                                        icon: const Icon(Icons.edit_outlined),
+                                        onPressed: isBusy
+                                            ? null
+                                            : () => _openExerciseSheet(
+                                                editIndex: index,
+                                                initial: ex,
+                                              ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Remove exercise',
+                                        icon: Icon(
+                                          Icons.delete_outline,
+                                          color: colors.error,
+                                        ),
+                                        onPressed: isBusy
+                                            ? null
+                                            : () => ref
+                                                  .read(
+                                                    workoutFormProvider(
+                                                      widget.workoutId,
+                                                    ).notifier,
+                                                  )
+                                                  .removeExercise(index),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                icon: const Icon(Icons.delete_outline),
-                                label: const Text('Delete workout'),
-                              ),
-                            ],
-                          ],
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        VitaButton(
+                          label: '+ Add exercise',
+                          variant: VitaButtonVariant.outlined,
+                          onPressed: isBusy ? null : () => _openExerciseSheet(),
                         ),
-                      ),
+                        const SizedBox(height: 24),
+                        VitaButton(
+                          label: state.isEditMode
+                              ? 'Save changes'
+                              : 'Save workout',
+                          isLoading: state.isSaving,
+                          onPressed: isBusy ? null : _save,
+                        ),
+                        if (state.isEditMode) ...[
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: isBusy ? null : _confirmAndDelete,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: colors.error,
+                              side: BorderSide(color: colors.error, width: 1.5),
+                              minimumSize: const Size(
+                                double.infinity,
+                                AppConstants.minTouchTarget,
+                              ),
+                            ),
+                            icon: const Icon(Icons.delete_outline),
+                            label: const Text('Delete workout'),
+                          ),
+                        ],
+                      ],
                     ),
+                  ),
+                ),
         ),
       ),
     );

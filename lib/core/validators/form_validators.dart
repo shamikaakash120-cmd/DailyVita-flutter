@@ -198,4 +198,48 @@ class FormValidators {
     }
     return null;
   }
+
+  static String? displayName(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Display name is required';
+    }
+    if (trimmed.length < 2 || trimmed.length > 50) {
+      return 'Name must be between 2 and 50 characters';
+    }
+    return null;
+  }
+
+  static String? calorieGoal(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Enter a whole number between 800 and 6000';
+    }
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 800 || parsed > 6000) {
+      return 'Enter a whole number between 800 and 6000';
+    }
+    return null;
+  }
+
+  static String? waterGoal(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Enter a whole number between 1 and 20';
+    }
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 1 || parsed > 20) {
+      return 'Enter a whole number between 1 and 20';
+    }
+    return null;
+  }
+
+  static String? sleepGoal(double value) {
+    if (value < 4.0 || value > 12.0) {
+      return 'Sleep goal must be between 4 and 12 hours';
+    }
+    final doubled = value * 2;
+    if ((doubled - doubled.roundToDouble()).abs() > 0.001) {
+      return 'Sleep goal must be in 0.5 hour steps';
+    }
+    return null;
+  }
 }

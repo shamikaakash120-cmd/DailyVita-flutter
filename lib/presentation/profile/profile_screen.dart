@@ -2,63 +2,802 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/services/notification_service.dart';
+import '../../core/utils/units_formatter.dart';
+import '../../core/validators/form_validators.dart';
 import '../../core/widgets/vita_button.dart';
 import '../../core/widgets/vita_card.dart';
+import '../../core/widgets/vita_sync_chip.dart';
+import '../../core/widgets/vita_text_field.dart';
 import '../../providers/app_providers.dart';
+import 'profile_view_model.dart';
 
-/// Profile & Settings screen for theme, goals, units, manual sync, and logout.
-class ProfileScreen extends ConsumerWidget {
+/// Profile & Settings screen for account, daily goals, preferences, sync, and logout.
+class ProfileScreen extends ConsumerStatefulWidget {
   const ProfileScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final themeMode = ref.watch(themeModeProvider);
-    final isLoading = ref.watch(authNotifierProvider).isLoading;
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Profile & Settings')),
-      body: ListView(
-        padding: const EdgeInsets.all(AppConstants.pagePadding),
-        children: [
-          VitaCard(
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _isSyncing = false;
+  bool _isLoggingOut = false;
+
+  Future<void> _openEditNameDialog(
+    BuildContext context,
+    String currentName,
+  ) async {
+    final formKey = GlobalKey<FormState>();
+    final controller = TextEditingController(text: currentName);
+    var saving = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Edit name'),
+          content: Form(
+            key: formKey,
+            child: VitaTextField(
+              label: 'Display name',
+              controller: controller,
+              hintText: 'Your name',
+              validator: FormValidators.displayName,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!(formKey.currentState?.validate() ?? false)) return;
+                      setDialogState(() => saving = true);
+                      final result = await ref
+                          .read(profileActionsProvider)
+                          .updateDisplayName(controller.text);
+                      if (!dialogContext.mounted) return;
+                      Navigator.of(dialogContext).pop();
+                      if (!mounted) return;
+                      result.when(
+                        success: (_) => _showSnackBar('Display name updated'),
+                        failure: (e) => _showSnackBar(e.message, isError: true),
+                      );
+                    },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+  }
+
+  Future<void> _openIntGoalSheet({
+    required String title,
+    required String fieldLabel,
+    required int initialValue,
+    required String hint,
+    required String? Function(String?) validator,
+    required Future<void> Function(int value) onSave,
+  }) async {
+    final formKey = GlobalKey<FormState>();
+    final controller = TextEditingController(text: '$initialValue');
+    var submitted = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
+              child: Form(
+                key: formKey,
+                autovalidateMode: submitted
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 14),
+                    VitaTextField(
+                      label: fieldLabel,
+                      controller: controller,
+                      hintText: hint,
+                      keyboardType: TextInputType.number,
+                      validator: validator,
+                    ),
+                    const SizedBox(height: 16),
+                    VitaButton(
+                      label: 'Save',
+                      onPressed: () async {
+                        if (!submitted) {
+                          setSheetState(() => submitted = true);
+                        }
+                        if (!(formKey.currentState?.validate() ?? false)) {
+                          return;
+                        }
+                        final value = int.parse(controller.text.trim());
+                        await onSave(value);
+                        if (sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    controller.dispose();
+  }
+
+  Future<void> _openSleepGoalSheet(ProfileState state) async {
+    var hours = state.sleepGoal.clamp(4.0, 12.0);
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Appearance',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  'Daily sleep goal',
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 12),
-                SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ThemeMode.system,
-                      label: Text('System'),
-                    ),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-                  ],
-                  selected: {themeMode},
-                  onSelectionChanged: (selected) {
-                    ref
-                        .read(themeModeProvider.notifier)
-                        .setThemeMode(selected.first);
+                Text(
+                  '${hours.toStringAsFixed(1)} hours',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+                Slider(
+                  value: hours,
+                  min: 4.0,
+                  max: 12.0,
+                  divisions: 16,
+                  label: '${hours.toStringAsFixed(1)}h',
+                  onChanged: (v) => setSheetState(() => hours = v),
+                ),
+                const SizedBox(height: 12),
+                VitaButton(
+                  label: 'Save',
+                  onPressed: () async {
+                    final error = FormValidators.sleepGoal(hours);
+                    if (error != null) return;
+                    final res = await ref
+                        .read(profileActionsProvider)
+                        .saveGoals(
+                          calorieGoal: state.calorieGoal,
+                          waterGoal: state.waterGoal,
+                          sleepGoal: hours,
+                        );
+                    if (sheetContext.mounted) {
+                      Navigator.of(sheetContext).pop();
+                    }
+                    if (!mounted) return;
+                    res.when(
+                      success: (_) => _showSnackBar('Sleep goal updated'),
+                      failure: (e) => _showSnackBar(e.message, isError: true),
+                    );
                   },
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          VitaButton(
-            label: 'Log out',
-            variant: VitaButtonVariant.destructive,
-            icon: Icons.logout_outlined,
-            isLoading: isLoading,
-            onPressed: () => ref.read(authNotifierProvider.notifier).logout(),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onToggleReminders(bool enabled) async {
+    final ok = await ref
+        .read(profileActionsProvider)
+        .toggleMasterReminders(enabled);
+    if (!mounted || ok) return;
+    _showSnackBar(
+      'Notification permission denied. Enable notifications for DailyVita in system settings.',
+      isError: true,
+    );
+  }
+
+  Future<void> _pickReminderTime({
+    required ReminderTime initial,
+    required ValueChanged<ReminderTime> onPicked,
+  }) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: initial.hour, minute: initial.minute),
+    );
+    if (picked == null) return;
+    onPicked(ReminderTime(hour: picked.hour, minute: picked.minute));
+  }
+
+  Future<void> _onSyncNow() async {
+    if (_isSyncing) return;
+    setState(() => _isSyncing = true);
+    final result = await ref.read(profileActionsProvider).syncNow();
+    if (!mounted) return;
+    setState(() => _isSyncing = false);
+    result.when(
+      success: (_) => _showSnackBar('Everything is up to date'),
+      failure: (e) => _showSnackBar(e.message, isError: true),
+    );
+  }
+
+  Future<void> _onLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Log out?'),
+        content: const Text(
+          'Syncing and reminders will stop. Your local data stays safely on this device.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
           ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(
+              'Log out',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isLoggingOut = true);
+    final result = await ref.read(profileActionsProvider).logout();
+    if (!mounted) return;
+    setState(() => _isLoggingOut = false);
+    result.when(
+      success: (_) {},
+      failure: (e) => _showSnackBar(e.message, isError: true),
+    );
+  }
+
+  void _showSnackBar(String message, {bool isError = false}) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+        ),
+      );
+  }
+
+  String _formatTimeOfDay(BuildContext context, ReminderTime time) {
+    return MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay(hour: time.hour, minute: time.minute));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final state = ref.watch(profileStateProvider);
+    final actions = ref.read(profileActionsProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: const BackButton(),
+        title: const Text('Profile and Settings'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          children: [
+            VitaCard(
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colors.primaryContainer,
+                      border: Border.all(color: colors.primary, width: 1.5),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      state.initial,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          state.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (state.email.isNotEmpty)
+                          Text(
+                            state.email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        _openEditNameDialog(context, state.displayName),
+                    child: const Text('Edit name'),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Daily goals',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            VitaCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  _GoalRow(
+                    icon: Icons.local_fire_department_outlined,
+                    label: 'Calories',
+                    value: '${state.calorieGoal} kcal',
+                    onTap: () => _openIntGoalSheet(
+                      title: 'Daily calorie goal',
+                      fieldLabel: 'Calories (kcal)',
+                      initialValue: state.calorieGoal,
+                      hint: '800-6000',
+                      validator: FormValidators.calorieGoal,
+                      onSave: (v) async {
+                        final res = await actions.saveGoals(
+                          calorieGoal: v,
+                          waterGoal: state.waterGoal,
+                          sleepGoal: state.sleepGoal,
+                        );
+                        if (!mounted) return;
+                        res.when(
+                          success: (_) => _showSnackBar('Calorie goal updated'),
+                          failure: (e) =>
+                              _showSnackBar(e.message, isError: true),
+                        );
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  _GoalRow(
+                    icon: Icons.water_drop_outlined,
+                    label: 'Water',
+                    value: '${state.waterGoal} glasses',
+                    onTap: () => _openIntGoalSheet(
+                      title: 'Daily water goal',
+                      fieldLabel: 'Water (glasses)',
+                      initialValue: state.waterGoal,
+                      hint: '1-20',
+                      validator: FormValidators.waterGoal,
+                      onSave: (v) async {
+                        final res = await actions.saveGoals(
+                          calorieGoal: state.calorieGoal,
+                          waterGoal: v,
+                          sleepGoal: state.sleepGoal,
+                        );
+                        if (!mounted) return;
+                        res.when(
+                          success: (_) => _showSnackBar('Water goal updated'),
+                          failure: (e) =>
+                              _showSnackBar(e.message, isError: true),
+                        );
+                      },
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  _GoalRow(
+                    icon: Icons.bedtime_outlined,
+                    label: 'Sleep',
+                    value: '${state.sleepGoal.toStringAsFixed(1)} hours',
+                    onTap: () => _openSleepGoalSheet(state),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Preferences',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            VitaCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    toggled: state.reminders.masterEnabled,
+                    label:
+                        'Reminders, ${state.reminders.masterEnabled ? 'on' : 'off'}',
+                    child: SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Reminders'),
+                      subtitle: const Text(
+                        'Daily water, workout, and meal nudges',
+                      ),
+                      value: state.reminders.masterEnabled,
+                      onChanged: _onToggleReminders,
+                    ),
+                  ),
+                  if (state.reminders.masterEnabled) ...[
+                    const Divider(height: 8),
+                    Semantics(
+                      toggled: state.reminders.waterEnabled,
+                      label:
+                          'Water reminder, ${state.reminders.waterEnabled ? 'on' : 'off'}',
+                      child: SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Water reminder'),
+                        subtitle: const Text('10:00, 14:00, 18:00'),
+                        value: state.reminders.waterEnabled,
+                        onChanged: (v) => actions.updateReminderSettings(
+                          state.reminders.copyWith(waterEnabled: v),
+                        ),
+                      ),
+                    ),
+                    _ReminderTimeRow(
+                      title: 'Workout reminder',
+                      timeText: _formatTimeOfDay(
+                        context,
+                        state.reminders.workoutTime,
+                      ),
+                      enabled: state.reminders.workoutEnabled,
+                      onToggle: (v) => actions.updateReminderSettings(
+                        state.reminders.copyWith(workoutEnabled: v),
+                      ),
+                      onPickTime: () => _pickReminderTime(
+                        initial: state.reminders.workoutTime,
+                        onPicked: (t) => actions.updateReminderSettings(
+                          state.reminders.copyWith(workoutTime: t),
+                        ),
+                      ),
+                    ),
+                    _ReminderTimeRow(
+                      title: 'Log meals reminder',
+                      timeText: _formatTimeOfDay(
+                        context,
+                        state.reminders.mealsTime,
+                      ),
+                      enabled: state.reminders.mealsEnabled,
+                      onToggle: (v) => actions.updateReminderSettings(
+                        state.reminders.copyWith(mealsEnabled: v),
+                      ),
+                      onPickTime: () => _pickReminderTime(
+                        initial: state.reminders.mealsTime,
+                        onPicked: (t) => actions.updateReminderSettings(
+                          state.reminders.copyWith(mealsTime: t),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const Divider(height: 16),
+                  Text(
+                    'Dark mode',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<ThemeMode>(
+                      segments: const [
+                        ButtonSegment(
+                          value: ThemeMode.system,
+                          label: Text('System'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.light,
+                          label: Text('Light'),
+                        ),
+                        ButtonSegment(
+                          value: ThemeMode.dark,
+                          label: Text('Dark'),
+                        ),
+                      ],
+                      selected: {state.themeMode},
+                      onSelectionChanged: (selected) =>
+                          actions.setThemeMode(selected.first),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Units',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SegmentedButton<WeightUnit>(
+                          segments: const [
+                            ButtonSegment(
+                              value: WeightUnit.kg,
+                              label: Text('kg'),
+                            ),
+                            ButtonSegment(
+                              value: WeightUnit.lb,
+                              label: Text('lb'),
+                            ),
+                          ],
+                          selected: {state.units.weightUnit},
+                          onSelectionChanged: (s) =>
+                              actions.setWeightUnit(s.first),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: SegmentedButton<DistanceUnit>(
+                          segments: const [
+                            ButtonSegment(
+                              value: DistanceUnit.km,
+                              label: Text('km'),
+                            ),
+                            ButtonSegment(
+                              value: DistanceUnit.mi,
+                              label: Text('mi'),
+                            ),
+                          ],
+                          selected: {state.units.distanceUnit},
+                          onSelectionChanged: (s) =>
+                              actions.setDistanceUnit(s.first),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            VitaCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Sync',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const VitaSyncChip(),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Last synced: ${ProfileActions.formatLastSynced(state.syncState.lastSyncedAt)}',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${state.syncState.pendingCount} pending changes',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  VitaButton(
+                    label: 'Sync now',
+                    icon: Icons.sync,
+                    isLoading: _isSyncing,
+                    onPressed: _isSyncing ? null : _onSyncNow,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: _isLoggingOut ? null : _onLogout,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: colors.error,
+                side: BorderSide(color: colors.error, width: 1.5),
+                minimumSize: const Size(
+                  double.infinity,
+                  AppConstants.minTouchTarget,
+                ),
+              ),
+              icon: _isLoggingOut
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.error,
+                      ),
+                    )
+                  : const Icon(Icons.logout_outlined),
+              label: const Text('Log out'),
+            ),
+            const SizedBox(height: 20),
+            Center(
+              child: Column(
+                children: [
+                  Text(
+                    '${AppConstants.appName} v${AppConstants.appVersion}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    AppConstants.tagline,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GoalRow extends StatelessWidget {
+  const _GoalRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Semantics(
+      button: true,
+      label: '$label goal, $value',
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppConstants.minTouchTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Icon(icon, color: colors.primary, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  value,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right, color: colors.onSurfaceVariant),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReminderTimeRow extends StatelessWidget {
+  const _ReminderTimeRow({
+    required this.title,
+    required this.timeText,
+    required this.enabled,
+    required this.onToggle,
+    required this.onPickTime,
+  });
+
+  final String title;
+  final String timeText;
+  final bool enabled;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onPickTime;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      toggled: enabled,
+      label: '$title, ${enabled ? 'on' : 'off'}, $timeText',
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: onPickTime,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: AppConstants.minTouchTarget,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(title, style: Theme.of(context).textTheme.bodyLarge),
+                    Text(
+                      timeText,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Switch(value: enabled, onChanged: onToggle),
         ],
       ),
     );

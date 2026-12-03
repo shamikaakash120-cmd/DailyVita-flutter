@@ -96,6 +96,26 @@ class AuthRepository {
     }
   }
 
+  Future<Result<User>> updateDisplayName(String name) async {
+    try {
+      final user = _firebaseAuth.currentUser;
+      if (user == null) {
+        return const Failure(
+          AuthException('You need to be signed in to update your name.'),
+        );
+      }
+      await user.updateDisplayName(name.trim());
+      await user.reload();
+      return Success(_firebaseAuth.currentUser ?? user);
+    } on FirebaseAuthException catch (error) {
+      return Failure(AuthException(_mapAuthError(error.code), error));
+    } catch (error) {
+      return Failure(
+        AuthException('Unable to update display name right now.', error),
+      );
+    }
+  }
+
   /// Stops active sync listeners while preserving local offline Drift data.
   Future<Result<void>> logout() async {
     try {

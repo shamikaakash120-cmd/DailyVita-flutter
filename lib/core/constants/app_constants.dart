@@ -3,6 +3,7 @@ class AppConstants {
   const AppConstants._();
 
   static const String appName = 'DailyVita';
+  static const String appVersion = '1.0.0';
   static const String tagline = 'Your daily health, in one place.';
 
   // Default daily targets used when a user has not customized goals yet.

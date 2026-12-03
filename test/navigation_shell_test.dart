@@ -5,6 +5,7 @@ import 'package:daily_vita/domain/services/wellness_score_service.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
 import 'package:daily_vita/presentation/habits/habits_view_model.dart';
 import 'package:daily_vita/presentation/nutrition/nutrition_view_model.dart';
+import 'package:daily_vita/presentation/profile/profile_view_model.dart';
 import 'package:daily_vita/presentation/progress/progress_view_model.dart';
 import 'package:daily_vita/presentation/workouts/workout_list_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
@@ -95,6 +96,7 @@ void main() {
             ),
           ),
         ),
+        profileGoalsProvider.overrideWith((_) => Stream.value(null)),
         dashboardStateProvider.overrideWith(
           (_) => Stream.value(
             DashboardViewModel.buildState(
@@ -159,7 +161,7 @@ void main() {
     await tester.tap(find.text('A'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Profile & Settings'), findsOneWidget);
+    expect(find.text('Profile and Settings'), findsOneWidget);
     expect(find.byType(NavigationBar), findsNothing);
   });
 

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/utils/units_formatter.dart';
 import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_card.dart';
 import '../../core/widgets/vita_chip.dart';
 import '../../core/widgets/vita_empty_state.dart';
 import '../../core/widgets/vita_error_view.dart';
 import '../../domain/services/badge_service.dart';
+import '../../providers/app_providers.dart';
 import '../dashboard/widgets/dashboard_skeleton.dart';
 import '../dashboard/widgets/staggered_reveal.dart';
 import 'progress_view_model.dart';
@@ -55,6 +57,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   @override
   Widget build(BuildContext context) {
     final progressAsync = ref.watch(progressStateProvider);
+    final weightUnit = ref.watch(unitsProvider).weightUnit;
 
     ref.listen<AsyncValue<ProgressState>>(progressStateProvider, (_, next) {
       final data = next.value;
@@ -154,7 +157,10 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                           label: 'Heaviest lift',
                           value: state.heaviestLift == null
                               ? '—'
-                              : '${_formatWeight(state.heaviestLift!.weightKg)} kg',
+                              : UnitsFormatter.formatWeight(
+                                  state.heaviestLift!.weightKg,
+                                  weightUnit,
+                                ),
                           caption:
                               state.heaviestLift?.exerciseName ??
                               'No lifts logged',
@@ -199,12 +205,6 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
         },
       ),
     );
-  }
-
-  static String _formatWeight(double kg) {
-    return kg == kg.roundToDouble()
-        ? kg.toStringAsFixed(0)
-        : kg.toStringAsFixed(1);
   }
 }
 

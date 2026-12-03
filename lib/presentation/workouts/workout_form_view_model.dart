@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/result.dart';
+import '../../core/utils/units_formatter.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
 import '../../data/repositories/workout_repository.dart';
@@ -25,12 +26,12 @@ class ExerciseDraft {
   final int reps;
   final double weightKg;
 
-  String get summary {
-    final weightLabel = weightKg == weightKg.roundToDouble()
-        ? '${weightKg.toInt()} kg'
-        : '${weightKg.toStringAsFixed(1)} kg';
+  String formattedSummary(WeightUnit unit) {
+    final weightLabel = UnitsFormatter.formatWeight(weightKg, unit);
     return '$sets sets x $reps reps, $weightLabel';
   }
+
+  String get summary => formattedSummary(WeightUnit.kg);
 }
 
 /// Immutable form state for creating or editing a workout.
