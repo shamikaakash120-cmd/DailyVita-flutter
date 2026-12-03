@@ -56,13 +56,14 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
 
   Future<void> _pickDateTime(WorkoutFormState formState) async {
     final now = DateTime.now();
+    final maxDate = DateTime(now.year + 1, 12, 31);
     final pickedDate = await showDatePicker(
       context: context,
-      initialDate: formState.performedAt.isAfter(now)
+      initialDate: formState.performedAt.isAfter(maxDate)
           ? now
           : formState.performedAt,
       firstDate: DateTime(2020),
-      lastDate: now,
+      lastDate: maxDate,
     );
     if (pickedDate == null || !mounted) return;
 
@@ -70,18 +71,15 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(formState.performedAt),
     );
-    if (!mounted) return;
+    if (pickedTime == null || !mounted) return;
 
-    var combined = DateTime(
+    final combined = DateTime(
       pickedDate.year,
       pickedDate.month,
       pickedDate.day,
-      pickedTime?.hour ?? formState.performedAt.hour,
-      pickedTime?.minute ?? formState.performedAt.minute,
+      pickedTime.hour,
+      pickedTime.minute,
     );
-    if (combined.isAfter(now)) {
-      combined = now;
-    }
 
     ref
         .read(workoutFormProvider(widget.workoutId).notifier)

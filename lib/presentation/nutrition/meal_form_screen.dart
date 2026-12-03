@@ -81,11 +81,14 @@ class _MealFormScreenState extends ConsumerState<MealFormScreen> {
 
   Future<void> _pickDateTime(MealFormState formState) async {
     final now = DateTime.now();
+    final maxDate = DateTime(now.year + 1, 12, 31);
     final pickedDate = await showDatePicker(
       context: context,
-      initialDate: formState.loggedAt.isAfter(now) ? now : formState.loggedAt,
+      initialDate: formState.loggedAt.isAfter(maxDate)
+          ? now
+          : formState.loggedAt,
       firstDate: DateTime(2020),
-      lastDate: now,
+      lastDate: maxDate,
     );
     if (pickedDate == null || !mounted) return;
 
@@ -93,18 +96,15 @@ class _MealFormScreenState extends ConsumerState<MealFormScreen> {
       context: context,
       initialTime: TimeOfDay.fromDateTime(formState.loggedAt),
     );
-    if (!mounted) return;
+    if (pickedTime == null || !mounted) return;
 
-    var combined = DateTime(
+    final combined = DateTime(
       pickedDate.year,
       pickedDate.month,
       pickedDate.day,
-      pickedTime?.hour ?? formState.loggedAt.hour,
-      pickedTime?.minute ?? formState.loggedAt.minute,
+      pickedTime.hour,
+      pickedTime.minute,
     );
-    if (combined.isAfter(now)) {
-      combined = now;
-    }
 
     ref.read(mealFormProvider(_args).notifier).setLoggedAt(combined);
   }
