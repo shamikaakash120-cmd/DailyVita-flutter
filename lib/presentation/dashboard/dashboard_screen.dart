@@ -25,18 +25,13 @@ class DashboardScreen extends ConsumerWidget {
     if (!context.mounted || result == null) return;
 
     result.when(
-      success: (logId) {
+      success: (_) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(
-              content: const Text('Added 1 glass of water'),
-              action: SnackBarAction(
-                label: 'Undo',
-                onPressed: () {
-                  ref.read(dashboardActionsProvider).undoWaterLog(logId);
-                },
-              ),
+            const SnackBar(
+              content: Text('Added 1 glass of water'),
+              duration: Duration(seconds: 2),
             ),
           );
       },

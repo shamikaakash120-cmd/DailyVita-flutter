@@ -26,17 +26,13 @@ class HabitsScreen extends ConsumerWidget {
     if (!context.mounted || result == null) return;
 
     result.when(
-      success: (logId) {
+      success: (_) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(
-              content: const Text('Added 1 glass of water'),
-              action: SnackBarAction(
-                label: 'Undo',
-                onPressed: () =>
-                    ref.read(habitsActionsProvider).deleteWaterLog(logId),
-              ),
+            const SnackBar(
+              content: Text('Added 1 glass of water'),
+              duration: Duration(seconds: 2),
             ),
           );
       },
@@ -62,13 +58,9 @@ class HabitsScreen extends ConsumerWidget {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(
-              content: const Text('Removed 1 glass of water'),
-              action: SnackBarAction(
-                label: 'Undo',
-                onPressed: () =>
-                    ref.read(habitsActionsProvider).addWaterGlass(),
-              ),
+            const SnackBar(
+              content: Text('Removed 1 glass of water'),
+              duration: Duration(seconds: 2),
             ),
           );
       },
