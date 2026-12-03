@@ -5,6 +5,7 @@ import 'package:daily_vita/data/local/app_database.dart';
 import 'package:daily_vita/data/local/tables.dart';
 import 'package:daily_vita/data/repositories/workout_repository.dart';
 import 'package:daily_vita/domain/entities/sync_metadata.dart';
+import 'package:daily_vita/presentation/profile/profile_view_model.dart';
 import 'package:daily_vita/presentation/workouts/workout_form_screen.dart';
 import 'package:daily_vita/presentation/workouts/workout_form_view_model.dart';
 import 'package:daily_vita/presentation/workouts/workout_list_view_model.dart';
@@ -180,6 +181,9 @@ void main() {
           overrides: [
             currentUserIdProvider.overrideWithValue('u1'),
             workoutRepositoryProvider.overrideWithValue(mockRepo),
+            profileGoalsProvider.overrideWith(
+              (_) => Stream<UserGoal?>.value(null),
+            ),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -224,6 +228,9 @@ void main() {
           overrides: [
             currentUserIdProvider.overrideWithValue('u1'),
             workoutRepositoryProvider.overrideWithValue(mockRepo),
+            profileGoalsProvider.overrideWith(
+              (_) => Stream<UserGoal?>.value(null),
+            ),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -266,6 +273,9 @@ void main() {
           overrides: [
             currentUserIdProvider.overrideWithValue('u1'),
             workoutRepositoryProvider.overrideWithValue(mockRepo),
+            profileGoalsProvider.overrideWith(
+              (_) => Stream<UserGoal?>.value(null),
+            ),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -295,6 +305,9 @@ void main() {
           overrides: [
             currentUserIdProvider.overrideWithValue('u1'),
             workoutRepositoryProvider.overrideWithValue(mockRepo),
+            profileGoalsProvider.overrideWith(
+              (_) => Stream<UserGoal?>.value(null),
+            ),
           ],
           child: MaterialApp(
             theme: AppTheme.light,

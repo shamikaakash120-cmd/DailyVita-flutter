@@ -113,4 +113,32 @@ class UnitsFormatter {
     final numStr = _cleanNumber(converted);
     return includeUnit ? '$numStr ${unit.label}' : numStr;
   }
+
+  /// Formats stored [km] with 1 decimal place (e.g. `5.0 km` or `3.1 mi`).
+  static String formatDistanceDecimal(
+    double km,
+    DistanceUnit unit, {
+    bool includeUnit = true,
+  }) {
+    final converted = kmToDisplay(km, unit);
+    final numStr = converted.toStringAsFixed(1);
+    return includeUnit ? '$numStr ${unit.label}' : numStr;
+  }
+
+  /// Formats pace as `M:SS /km` or `M:SS /mi`, or empty string when invalid.
+  static String formatPace(
+    double distanceKm,
+    double durationMin,
+    DistanceUnit unit,
+  ) {
+    if (distanceKm <= 0 || durationMin <= 0) return '';
+    final displayDistance =
+        unit == DistanceUnit.km ? distanceKm : distanceKm * kmToMiFactor;
+    if (displayDistance <= 0) return '';
+    final totalSeconds = ((durationMin * 60.0) / displayDistance).round();
+    final mins = totalSeconds ~/ 60;
+    final secs = totalSeconds % 60;
+    final secsStr = secs.toString().padLeft(2, '0');
+    return '$mins:$secsStr /${unit.label}';
+  }
 }

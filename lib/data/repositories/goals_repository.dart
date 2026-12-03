@@ -29,9 +29,13 @@ class GoalsRepository {
     required int calorieGoal,
     required int waterGoal,
     required double sleepGoal,
+    double? bodyWeightKg,
+    bool updateBodyWeight = false,
   }) {
     final id = existing?.id ?? _uuid.v4();
     final now = DateTime.now();
+    final effectiveBodyWeight =
+        updateBodyWeight ? bodyWeightKg : (bodyWeightKg ?? existing?.bodyWeightKg);
     return guardLocalWrite(
       write: () async {
         await _userGoalsDao.updateUserGoal(
@@ -41,6 +45,7 @@ class GoalsRepository {
             calorieGoal: Value(calorieGoal),
             waterGoal: Value(waterGoal),
             sleepGoal: Value(sleepGoal),
+            bodyWeightKg: Value(effectiveBodyWeight),
             createdAt: Value(existing?.createdAt ?? now),
             updatedAt: Value(now),
             isDeleted: const Value(false),

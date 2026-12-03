@@ -5,8 +5,10 @@ import 'package:intl/intl.dart';
 
 import '../../core/errors/result.dart';
 import '../../core/utils/date_utils.dart';
+import '../../core/utils/units_formatter.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
+import '../../domain/exercise_type.dart';
 import '../../providers/app_providers.dart';
 
 /// Filter parameters for [WorkoutListViewModel].
@@ -82,20 +84,62 @@ class WorkoutListItem {
     required this.workout,
     required this.exerciseCount,
     required this.totalSets,
+    this.totalDistanceKm = 0.0,
+    this.distanceDurationMin = 0.0,
+    this.hasDistance = false,
+    this.hasSets = false,
   });
 
   final Workout workout;
   final int exerciseCount;
   final int totalSets;
+  final double totalDistanceKm;
+  final double distanceDurationMin;
+  final bool hasDistance;
+  final bool hasSets;
 
-  String get summaryLine {
+  String summaryLineFor(DistanceUnit distanceUnit) {
+    if (hasDistance && !hasSets && totalDistanceKm > 0) {
+      final distText =
+          UnitsFormatter.formatDistanceDecimal(totalDistanceKm, distanceUnit);
+      final durMin = distanceDurationMin > 0
+          ? distanceDurationMin.round()
+          : workout.durationMin;
+      final pace = UnitsFormatter.formatPace(
+        totalDistanceKm,
+        durMin.toDouble(),
+        distanceUnit,
+      );
+      if (pace.isEmpty) {
+        return '$distText in $durMin min';
+      }
+      return '$distText in $durMin min, $pace';
+    }
+
+    if (hasDistance && totalDistanceKm > 0 && hasSets) {
+      final exLabel = exerciseCount == 1 ? 'exercise' : 'exercises';
+      final distText =
+          UnitsFormatter.formatDistanceDecimal(totalDistanceKm, distanceUnit);
+      return '$exerciseCount $exLabel, $distText, ${workout.durationMin} min';
+    }
+
     if (workout.type == WorkoutType.cardio && exerciseCount == 0) {
       return '${workout.durationMin} min';
     }
+
+    if (exerciseCount == 0) {
+      return '${workout.durationMin} min';
+    }
+
     final exLabel = exerciseCount == 1 ? 'exercise' : 'exercises';
-    final setsLabel = totalSets == 1 ? 'set' : 'sets';
-    return '$exerciseCount $exLabel, $totalSets $setsLabel, ${workout.durationMin} min';
+    if (totalSets > 0) {
+      final setsLabel = totalSets == 1 ? 'set' : 'sets';
+      return '$exerciseCount $exLabel, $totalSets $setsLabel, ${workout.durationMin} min';
+    }
+    return '$exerciseCount $exLabel, ${workout.durationMin} min';
   }
+
+  String get summaryLine => summaryLineFor(DistanceUnit.km);
 
   String relativeDate({DateTime? now}) {
     final today = AppDateUtils.startOfDay(now ?? DateTime.now());
@@ -125,25 +169,58 @@ final StreamProvider<List<WorkoutListItem>> workoutListProvider =
       repo.watchWorkouts(
         userId,
         query: filter.searchQuery,
-        type: filter.selectedType,
+        type: filter.selectedType == WorkoutType.bodyweight
+            ? null
+            : filter.selectedType,
       ),
       repo.watchExercisesForUser(userId),
       (workouts, exercises) {
+        final filteredWorkouts = filter.selectedType == WorkoutType.bodyweight
+            ? workouts
+                .where(
+                  (w) =>
+                      w.type == WorkoutType.bodyweight ||
+                      w.type == WorkoutType.home,
+                )
+                .toList()
+            : workouts;
+
         final countByWorkout = <String, int>{};
         final setsByWorkout = <String, int>{};
+        final distanceByWorkout = <String, double>{};
+        final distDurByWorkout = <String, double>{};
+        final hasDistanceByWorkout = <String, bool>{};
+        final hasSetsByWorkout = <String, bool>{};
+
         for (final ex in exercises) {
           countByWorkout[ex.workoutId] =
               (countByWorkout[ex.workoutId] ?? 0) + 1;
           setsByWorkout[ex.workoutId] =
               (setsByWorkout[ex.workoutId] ?? 0) + ex.sets;
+          if (ex.sets > 0) {
+            hasSetsByWorkout[ex.workoutId] = true;
+          }
+          if (ex.exerciseType == ExerciseType.distance &&
+              (ex.distanceKm ?? 0) > 0) {
+            hasDistanceByWorkout[ex.workoutId] = true;
+            distanceByWorkout[ex.workoutId] =
+                (distanceByWorkout[ex.workoutId] ?? 0.0) + ex.distanceKm!;
+            distDurByWorkout[ex.workoutId] =
+                (distDurByWorkout[ex.workoutId] ?? 0.0) +
+                    (ex.durationMin ?? 0.0);
+          }
         }
 
-        return workouts
+        return filteredWorkouts
             .map(
               (w) => WorkoutListItem(
                 workout: w,
                 exerciseCount: countByWorkout[w.id] ?? 0,
                 totalSets: setsByWorkout[w.id] ?? 0,
+                totalDistanceKm: distanceByWorkout[w.id] ?? 0.0,
+                distanceDurationMin: distDurByWorkout[w.id] ?? 0.0,
+                hasDistance: hasDistanceByWorkout[w.id] ?? false,
+                hasSets: hasSetsByWorkout[w.id] ?? false,
               ),
             )
             .toList();

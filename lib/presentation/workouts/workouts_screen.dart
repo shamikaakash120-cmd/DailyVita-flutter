@@ -10,6 +10,7 @@ import '../../core/widgets/vita_empty_state.dart';
 import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_loader.dart';
 import '../../data/local/tables.dart';
+import '../../providers/app_providers.dart';
 import 'workout_list_view_model.dart';
 
 /// Train tab displaying searchable, filterable offline-first workouts.
@@ -154,11 +155,28 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
                       ),
                       const SizedBox(width: 8),
                       VitaChip(
-                        label: 'Home',
-                        selected: filter.selectedType == WorkoutType.home,
+                        label: 'Bodyweight',
+                        selected: filter.selectedType == WorkoutType.bodyweight,
                         onSelected: (_) => ref
                             .read(workoutListFilterProvider.notifier)
-                            .setType(WorkoutType.home),
+                            .setType(WorkoutType.bodyweight),
+                      ),
+                      const SizedBox(width: 8),
+                      VitaChip(
+                        label: 'Yoga and Mobility',
+                        selected:
+                            filter.selectedType == WorkoutType.yogaAndMobility,
+                        onSelected: (_) => ref
+                            .read(workoutListFilterProvider.notifier)
+                            .setType(WorkoutType.yogaAndMobility),
+                      ),
+                      const SizedBox(width: 8),
+                      VitaChip(
+                        label: 'Recovery',
+                        selected: filter.selectedType == WorkoutType.recovery,
+                        onSelected: (_) => ref
+                            .read(workoutListFilterProvider.notifier)
+                            .setType(WorkoutType.recovery),
                       ),
                     ],
                   ),
@@ -240,7 +258,7 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
                         onTap: () =>
                             context.push('/workouts/${item.workout.id}/edit'),
                         semanticLabel:
-                            '${item.workout.name}, ${item.summaryLine}, ${item.relativeDate()}',
+                            '${item.workout.name}, ${item.summaryLineFor(ref.watch(unitsProvider).distanceUnit)}, ${item.relativeDate()}',
                         child: Row(
                           children: [
                             Expanded(
@@ -255,7 +273,9 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    item.summaryLine,
+                                    item.summaryLineFor(
+                                      ref.watch(unitsProvider).distanceUnit,
+                                    ),
                                     style: theme.textTheme.bodyMedium?.copyWith(
                                       color: colors.onSurfaceVariant,
                                     ),

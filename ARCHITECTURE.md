@@ -49,3 +49,10 @@ DailyVita follows a **clean layered MVVM** architecture with the **Repository pa
 |      Cloud Firestore Remote     |
 +---------------------------------+
 ```
+
+## Exercise Types & Schema v2 Notes
+- **`ExerciseType` (`lib/domain/exercise_type.dart`)**: Each `WorkoutExercise` carries `exerciseType` (`strength`, `bodyweight`, `distance`, or `timed`), defaulting to `strength` for backward compatibility with v1 rows and legacy Firestore documents.
+- **Storage choices in `WorkoutExercises`**:
+  - `sets` and `reps` remain non-nullable integers defaulting to `0` when unused by `distance` or `timed` exercises (avoiding null checks across legacy queries while `0` safely indicates unused).
+  - Type-specific columns (`distanceKm`, `durationMin`, `holdSeconds`, `addedWeightKg`) are nullable `real`/`int` columns added in Drift `schemaVersion = 2`.
+- **`UserGoals.bodyWeightKg`**: Optional nullable `real` column added in `schemaVersion = 2` for optional MET-based workout calorie estimates.

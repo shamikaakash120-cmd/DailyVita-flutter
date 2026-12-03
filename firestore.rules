@@ -42,7 +42,7 @@ service cloud.firestore {
       return hasValidSyncFields(data, uid)
           && data.name is string
           && data.name.size() > 0
-          && data.type in ['strength', 'cardio', 'home']
+          && data.type in ['strength', 'cardio', 'home', 'bodyweight', 'yogaAndMobility', 'recovery']
           && data.durationMin is int
           && data.durationMin > 0
           && data.performedAt is timestamp;
@@ -54,12 +54,17 @@ service cloud.firestore {
           && data.workoutId.size() > 0
           && data.name is string
           && data.name.size() > 0
+          && (!('exerciseType' in data) || data.exerciseType in ['strength', 'bodyweight', 'distance', 'timed'])
           && data.sets is int
-          && data.sets > 0
+          && data.sets >= 0
           && data.reps is int
-          && data.reps > 0
+          && data.reps >= 0
           && data.weightKg is number
           && data.weightKg >= 0
+          && (!('distanceKm' in data) || data.distanceKm == null || (data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 500))
+          && (!('durationMin' in data) || data.durationMin == null || (data.durationMin is number && data.durationMin >= 0 && data.durationMin <= 1440))
+          && (!('holdSeconds' in data) || data.holdSeconds == null || (data.holdSeconds is int && data.holdSeconds >= 0 && data.holdSeconds <= 3600))
+          && (!('addedWeightKg' in data) || data.addedWeightKg == null || (data.addedWeightKg is number && data.addedWeightKg >= 0 && data.addedWeightKg <= 200))
           && data.orderIndex is int
           && data.orderIndex >= 0;
     }
@@ -123,7 +128,8 @@ service cloud.firestore {
           && data.waterGoal >= 1
           && data.sleepGoal is number
           && data.sleepGoal > 0
-          && data.sleepGoal <= 24;
+          && data.sleepGoal <= 24
+          && (!('bodyWeightKg' in data) || data.bodyWeightKg == null || (data.bodyWeightKg is number && data.bodyWeightKg >= 30 && data.bodyWeightKg <= 300));
     }
 
     match /users/{uid} {

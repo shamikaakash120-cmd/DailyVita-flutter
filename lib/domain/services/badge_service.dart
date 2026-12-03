@@ -8,6 +8,8 @@ class BadgeIds {
   static const String moodTracker = 'mood_tracker';
   static const String mealLogger = 'meal_logger';
   static const String earlyProgress = 'early_progress';
+  static const String first5k = 'first_5k';
+  static const String flexible = 'flexible';
 }
 
 /// Aggregated user statistics evaluated against badge unlock rules.
@@ -19,6 +21,8 @@ class BadgeStats {
     required this.moodEntryCount,
     required this.mealLoggedDays,
     required this.maxScore,
+    this.maxDistanceKm = 0.0,
+    this.timedTenMinCount = 0,
   });
 
   const BadgeStats.empty()
@@ -27,7 +31,9 @@ class BadgeStats {
         waterGoalDays = 0,
         moodEntryCount = 0,
         mealLoggedDays = 0,
-        maxScore = 0;
+        maxScore = 0,
+        maxDistanceKm = 0.0,
+        timedTenMinCount = 0;
 
   final int workoutCount;
   final int bestStreak;
@@ -35,6 +41,8 @@ class BadgeStats {
   final int moodEntryCount;
   final int mealLoggedDays;
   final int maxScore;
+  final double maxDistanceKm;
+  final int timedTenMinCount;
 }
 
 /// Evaluated state for a single achievement badge.
@@ -126,6 +134,24 @@ class BadgeService {
         unitLabel: 'score',
         current: stats.maxScore,
         target: 80,
+        unlockedDates: unlockedDates,
+      ),
+      _build(
+        id: BadgeIds.first5k,
+        title: 'First 5K',
+        description: 'Complete a single distance exercise of at least 5 km.',
+        unitLabel: 'km',
+        current: stats.maxDistanceKm.floor(),
+        target: 5,
+        unlockedDates: unlockedDates,
+      ),
+      _build(
+        id: BadgeIds.flexible,
+        title: 'Flexible',
+        description: 'Log 5 timed workouts or mobility exercises of 10+ min.',
+        unitLabel: 'sessions',
+        current: stats.timedTenMinCount,
+        target: 5,
         unlockedDates: unlockedDates,
       ),
     ];

@@ -242,4 +242,66 @@ class FormValidators {
     }
     return null;
   }
+
+  static String? bodyWeightKg(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return null;
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 30 || parsed > 300) {
+      return 'Body weight must be between 30 and 300 kg';
+    }
+    return null;
+  }
+
+  static String? distanceKm(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Distance is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 0.1 || parsed > 500) {
+      return 'Distance must be between 0.1 and 500 km';
+    }
+    return null;
+  }
+
+  static String? distanceDurationMin(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Duration is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 1 || parsed > 1440) {
+      return 'Duration must be between 1 and 1440 min';
+    }
+    return null;
+  }
+
+  static String? timedDurationMin(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Duration is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 1 || parsed > 600) {
+      return 'Duration must be between 1 and 600 min';
+    }
+    return null;
+  }
+
+  static String? optionalHoldCount(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 1 || parsed > 50) {
+      return 'Holds must be between 1 and 50';
+    }
+    return null;
+  }
+
+  static String? optionalHoldSeconds(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 1 || parsed > 3600) {
+      return 'Seconds per hold must be between 1 and 3600';
+    }
+    return null;
+  }
 }

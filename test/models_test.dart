@@ -10,6 +10,7 @@ import 'package:daily_vita/data/models/water_log_model.dart';
 import 'package:daily_vita/data/models/workout_exercise_model.dart';
 import 'package:daily_vita/data/models/workout_model.dart';
 import 'package:daily_vita/domain/entities/sync_metadata.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -45,8 +46,8 @@ void main() {
         userId: 'u1',
         workoutId: 'w1',
         name: 'Bench Press',
-        sets: 4,
-        reps: 8,
+        sets: const Value(4),
+        reps: const Value(8),
         createdAt: now,
         updatedAt: now,
       ),

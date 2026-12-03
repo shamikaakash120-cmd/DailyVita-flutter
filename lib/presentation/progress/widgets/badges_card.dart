@@ -15,6 +15,8 @@ IconData _iconForBadge(String id) {
     BadgeIds.moodTracker => Icons.mood_outlined,
     BadgeIds.mealLogger => Icons.restaurant_outlined,
     BadgeIds.earlyProgress => Icons.workspace_premium_outlined,
+    BadgeIds.first5k => Icons.directions_run,
+    BadgeIds.flexible => Icons.self_improvement,
     _ => Icons.emoji_events_outlined,
   };
 }

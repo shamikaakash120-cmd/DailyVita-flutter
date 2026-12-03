@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/workout_templates.dart';
 import '../../core/validators/form_validators.dart';
 import '../../core/widgets/vita_button.dart';
 import '../../core/widgets/vita_card.dart';
@@ -12,7 +13,9 @@ import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_loader.dart';
 import '../../core/widgets/vita_text_field.dart';
 import '../../data/local/tables.dart';
+import '../../domain/exercise_type.dart';
 import '../../providers/app_providers.dart';
+import '../profile/profile_view_model.dart';
 import 'widgets/exercise_editor_sheet.dart';
 import 'workout_form_view_model.dart';
 
@@ -101,7 +104,122 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
       notifier.updateExercise(editIndex, draft);
     } else {
       notifier.addExercise(draft);
+      final updated = ref.read(workoutFormProvider(widget.workoutId));
+      if (_durationController.text.trim().isEmpty &&
+          updated.durationText.isNotEmpty) {
+        _durationController.text = updated.durationText;
+      }
     }
+  }
+
+  Future<void> _openTemplateSheet(WorkoutFormState state) async {
+    final selected = await showModalBottomSheet<WorkoutTemplate>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Start from a template',
+                style: Theme.of(sheetContext).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: WorkoutTemplates.all.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final tpl = WorkoutTemplates.all[index];
+                    return VitaCard(
+                      onTap: () => Navigator.of(sheetContext).pop(tpl),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  tpl.title,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              Text(
+                                '${tpl.estimatedDurationMin} min',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelMedium
+                                    ?.copyWith(
+                                      color:
+                                          Theme.of(context).colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            tpl.description,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+
+    final hasExisting = _nameController.text.trim().isNotEmpty ||
+        state.exercises.isNotEmpty;
+    if (hasExisting) {
+      final overwrite = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Replace current workout?'),
+          content: Text(
+            'Loading "${selected.title}" replaces your current name and exercises.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Use template'),
+            ),
+          ],
+        ),
+      );
+      if (overwrite != true || !mounted) return;
+    }
+
+    ref.read(workoutFormProvider(widget.workoutId).notifier).applyTemplate(selected);
+    _nameController.text = selected.title;
+    _durationController.text = '${selected.estimatedDurationMin}';
   }
 
   Future<void> _save() async {
@@ -252,6 +370,16 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (!state.isEditMode) ...[
+                          VitaButton(
+                            label: 'Start from a template',
+                            icon: Icons.auto_awesome_outlined,
+                            variant: VitaButtonVariant.outlined,
+                            onPressed:
+                                isBusy ? null : () => _openTemplateSheet(state),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         VitaTextField(
                           label: 'Workout name',
                           controller: _nameController,
@@ -297,14 +425,36 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
                                   .setType(WorkoutType.cardio),
                             ),
                             VitaChip(
-                              label: 'Home',
-                              selected: state.type == WorkoutType.home,
+                              label: 'Bodyweight',
+                              selected: state.type == WorkoutType.bodyweight ||
+                                  state.type == WorkoutType.home,
                               onSelected: (_) => ref
                                   .read(
                                     workoutFormProvider(widget.workoutId)
                                         .notifier,
                                   )
-                                  .setType(WorkoutType.home),
+                                  .setType(WorkoutType.bodyweight),
+                            ),
+                            VitaChip(
+                              label: 'Yoga and Mobility',
+                              selected:
+                                  state.type == WorkoutType.yogaAndMobility,
+                              onSelected: (_) => ref
+                                  .read(
+                                    workoutFormProvider(widget.workoutId)
+                                        .notifier,
+                                  )
+                                  .setType(WorkoutType.yogaAndMobility),
+                            ),
+                            VitaChip(
+                              label: 'Recovery',
+                              selected: state.type == WorkoutType.recovery,
+                              onSelected: (_) => ref
+                                  .read(
+                                    workoutFormProvider(widget.workoutId)
+                                        .notifier,
+                                  )
+                                  .setType(WorkoutType.recovery),
                             ),
                           ],
                         ),
@@ -322,6 +472,41 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
                               .setDurationText(v),
                           validator: FormValidators.workoutDuration,
                         ),
+                        if (ref.watch(profileGoalsProvider).value?.bodyWeightKg !=
+                                null &&
+                            (int.tryParse(_durationController.text.trim()) ??
+                                    0) >
+                                0) ...[
+                          const SizedBox(height: 6),
+                          Builder(
+                            builder: (context) {
+                              final bw = ref
+                                  .watch(profileGoalsProvider)
+                                  .value!
+                                  .bodyWeightKg!;
+                              final dur = int.parse(
+                                _durationController.text.trim(),
+                              );
+                              final met = CalorieEstimateService.metFor(
+                                name: _nameController.text,
+                                workoutTypeName: state.type.name,
+                              );
+                              final kcal =
+                                  CalorieEstimateService.estimateCalories(
+                                bodyWeightKg: bw,
+                                durationMin: dur,
+                                met: met,
+                              );
+                              if (kcal == null) return const SizedBox.shrink();
+                              return Text(
+                                'About $kcal kcal burned · Estimate',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              );
+                            },
+                          ),
+                        ],
                         const SizedBox(height: 16),
                         Text(
                           'Date & time performed',
@@ -424,6 +609,14 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
                                           ),
                                         ),
                                       ),
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 8),
+                                        child: Icon(
+                                          iconForExerciseType(ex.exerciseType),
+                                          size: 18,
+                                          color: colors.primary,
+                                        ),
+                                      ),
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment:
@@ -442,6 +635,9 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
                                                 ref
                                                     .watch(unitsProvider)
                                                     .weightUnit,
+                                                ref
+                                                    .watch(unitsProvider)
+                                                    .distanceUnit,
                                               ),
                                               style: theme.textTheme.bodySmall
                                                   ?.copyWith(

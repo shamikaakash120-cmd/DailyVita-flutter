@@ -1,11 +1,15 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/entities/sync_metadata.dart';
+import '../../domain/exercise_type.dart';
 
 /// Supported workout categories.
 enum WorkoutType {
   strength,
   cardio,
+  bodyweight,
+  yogaAndMobility,
+  recovery,
   home,
 }
 
@@ -42,9 +46,15 @@ class Workouts extends Table with SyncColumns {
 class WorkoutExercises extends Table with SyncColumns {
   TextColumn get workoutId => text()();
   TextColumn get name => text()();
-  IntColumn get sets => integer()();
-  IntColumn get reps => integer()();
+  TextColumn get exerciseType => textEnum<ExerciseType>()
+      .withDefault(Constant(ExerciseType.strength.name))();
+  IntColumn get sets => integer().withDefault(const Constant(0))();
+  IntColumn get reps => integer().withDefault(const Constant(0))();
   RealColumn get weightKg => real().withDefault(const Constant(0))();
+  RealColumn get distanceKm => real().nullable()();
+  RealColumn get durationMin => real().nullable()();
+  IntColumn get holdSeconds => integer().nullable()();
+  RealColumn get addedWeightKg => real().nullable()();
   IntColumn get orderIndex => integer().withDefault(const Constant(0))();
 }
 
@@ -85,4 +95,5 @@ class UserGoals extends Table with SyncColumns {
   IntColumn get calorieGoal => integer()();
   IntColumn get waterGoal => integer()();
   RealColumn get sleepGoal => real()();
+  RealColumn get bodyWeightKg => real().nullable()();
 }

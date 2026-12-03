@@ -11,6 +11,7 @@ import 'package:daily_vita/data/repositories/sleep_repository.dart';
 import 'package:daily_vita/data/repositories/workout_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
 import 'package:daily_vita/domain/entities/sync_metadata.dart';
+import 'package:daily_vita/domain/exercise_type.dart';
 import 'package:daily_vita/domain/services/badge_service.dart';
 import 'package:daily_vita/presentation/progress/progress_screen.dart';
 import 'package:daily_vita/presentation/progress/progress_view_model.dart';
@@ -72,6 +73,7 @@ WorkoutExercise _exercise({
     userId: 'u1',
     workoutId: workoutId,
     name: name,
+    exerciseType: ExerciseType.strength,
     sets: 3,
     reps: 8,
     weightKg: weightKg,
@@ -111,7 +113,7 @@ void main() {
 
     test('all badges are locked with empty stats', () {
       final badges = service.evaluate(const BadgeStats.empty());
-      expect(badges.length, 6);
+      expect(badges.length, 8);
       expect(badges.every((b) => !b.isUnlocked), isTrue);
       expect(badges.every((b) => b.current == 0), isTrue);
     });
@@ -124,6 +126,8 @@ void main() {
         moodEntryCount: 4,
         mealLoggedDays: 6,
         maxScore: 79,
+        maxDistanceKm: 4.9,
+        timedTenMinCount: 4,
       );
       final locked = service.evaluate(belowThreshold);
       expect(locked.every((b) => !b.isUnlocked), isTrue);
@@ -139,6 +143,8 @@ void main() {
         moodEntryCount: 5,
         mealLoggedDays: 7,
         maxScore: 80,
+        maxDistanceKm: 5.0,
+        timedTenMinCount: 5,
       );
       final unlocked = service.evaluate(atThreshold);
       expect(unlocked.every((b) => b.isUnlocked), isTrue);

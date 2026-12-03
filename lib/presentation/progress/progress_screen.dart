@@ -57,7 +57,9 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   @override
   Widget build(BuildContext context) {
     final progressAsync = ref.watch(progressStateProvider);
-    final weightUnit = ref.watch(unitsProvider).weightUnit;
+    final units = ref.watch(unitsProvider);
+    final weightUnit = units.weightUnit;
+    final distanceUnit = units.distanceUnit;
 
     ref.listen<AsyncValue<ProgressState>>(progressStateProvider, (_, next) {
       final data = next.value;
@@ -197,6 +199,73 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                 const SizedBox(height: 12),
                 StaggeredReveal(
                   index: 4,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Total distance',
+                          value: UnitsFormatter.formatDistanceDecimal(
+                            state.totalDistanceKm,
+                            distanceUnit,
+                          ),
+                          caption: state.range == ProgressRange.week
+                              ? 'last 7 days'
+                              : 'last 30 days',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Longest distance',
+                          value: state.longestDistance == null
+                              ? '—'
+                              : UnitsFormatter.formatDistanceDecimal(
+                                  state.longestDistance!.distanceKm,
+                                  distanceUnit,
+                                ),
+                          caption: state.longestDistance?.exerciseName ??
+                              'No distance logged',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                StaggeredReveal(
+                  index: 5,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Fastest pace',
+                          value: state.fastestPace == null
+                              ? '—'
+                              : UnitsFormatter.formatPace(
+                                  state.fastestPace!.distanceKm,
+                                  state.fastestPace!.durationMin,
+                                  distanceUnit,
+                                ),
+                          caption: state.fastestPace?.exerciseName ??
+                              'Min 1 km required',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Most reps (bodyweight)',
+                          value: state.mostBodyweightReps == null
+                              ? '—'
+                              : '${state.mostBodyweightReps!.reps}',
+                          caption: state.mostBodyweightReps?.exerciseName ??
+                              'No bodyweight sets',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                StaggeredReveal(
+                  index: 6,
                   child: BadgesCard(badges: state.badges),
                 ),
               ],

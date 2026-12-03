@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/exercise_library.dart';
+import '../../core/constants/workout_templates.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/result.dart';
 import '../../core/utils/units_formatter.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
 import '../../data/repositories/workout_repository.dart';
+import '../../domain/exercise_type.dart';
 import '../../providers/app_providers.dart';
 
 /// Editable in-memory draft for an exercise row in [WorkoutFormScreen].
@@ -14,24 +17,47 @@ class ExerciseDraft {
     this.id,
     this.createdAt,
     required this.name,
-    required this.sets,
-    required this.reps,
-    required this.weightKg,
+    this.exerciseType = ExerciseType.strength,
+    this.sets = 0,
+    this.reps = 0,
+    this.weightKg = 0.0,
+    this.distanceKm,
+    this.durationMin,
+    this.holdSeconds,
+    this.addedWeightKg,
   });
 
   final String? id;
   final DateTime? createdAt;
   final String name;
+  final ExerciseType exerciseType;
   final int sets;
   final int reps;
   final double weightKg;
+  final double? distanceKm;
+  final double? durationMin;
+  final int? holdSeconds;
+  final double? addedWeightKg;
 
-  String formattedSummary(WeightUnit unit) {
-    final weightLabel = UnitsFormatter.formatWeight(weightKg, unit);
-    return '$sets sets x $reps reps, $weightLabel';
+  String formattedSummary(
+    WeightUnit weightUnit, [
+    DistanceUnit distanceUnit = DistanceUnit.km,
+  ]) {
+    return ExerciseMetrics.formatSummary(
+      type: exerciseType,
+      sets: sets,
+      reps: reps,
+      weightKg: weightKg,
+      addedWeightKg: addedWeightKg,
+      distanceKm: distanceKm,
+      durationMin: durationMin,
+      holdSeconds: holdSeconds,
+      weightUnit: weightUnit,
+      distanceUnit: distanceUnit,
+    );
   }
 
-  String get summary => formattedSummary(WeightUnit.kg);
+  String get summary => formattedSummary(WeightUnit.kg, DistanceUnit.km);
 }
 
 /// Immutable form state for creating or editing a workout.
@@ -69,6 +95,14 @@ class WorkoutFormState {
   final String? loadError;
 
   bool get isEditMode => workoutId != null;
+
+  int get suggestedDurationMin {
+    final sum = exercises.fold<double>(
+      0.0,
+      (acc, e) => acc + (e.durationMin ?? 0.0),
+    );
+    return sum.round();
+  }
 
   WorkoutFormState copyWith({
     Workout? existingWorkout,
@@ -148,11 +182,14 @@ class WorkoutFormNotifier extends Notifier<WorkoutFormState> {
       }
 
       final exercises = await repo.getExercisesForWorkout(userId, id);
+      final normalizedType = workout.type == WorkoutType.home
+          ? WorkoutType.bodyweight
+          : workout.type;
       state = state.copyWith(
         isLoading: false,
         existingWorkout: workout,
         name: workout.name,
-        type: workout.type,
+        type: normalizedType,
         durationText: '${workout.durationMin}',
         performedAt: workout.performedAt,
         notes: workout.notes ?? '',
@@ -162,9 +199,14 @@ class WorkoutFormNotifier extends Notifier<WorkoutFormState> {
                 id: e.id,
                 createdAt: e.createdAt,
                 name: e.name,
+                exerciseType: e.exerciseType,
                 sets: e.sets,
                 reps: e.reps,
                 weightKg: e.weightKg,
+                distanceKm: e.distanceKm,
+                durationMin: e.durationMin,
+                holdSeconds: e.holdSeconds,
+                addedWeightKg: e.addedWeightKg,
               ),
             )
             .toList(),
@@ -197,9 +239,49 @@ class WorkoutFormNotifier extends Notifier<WorkoutFormState> {
     state = state.copyWith(notes: value, isDirty: true);
   }
 
-  void addExercise(ExerciseDraft draft) {
+  void applyTemplate(WorkoutTemplate template) {
+    final removedIds = <String>[
+      ...state.removedExerciseIds,
+      ...state.exercises.where((e) => e.id != null).map((e) => e.id!),
+    ];
     state = state.copyWith(
-      exercises: [...state.exercises, draft],
+      name: template.title,
+      type: template.type,
+      durationText: '${template.estimatedDurationMin}',
+      exercises: template.exercises
+          .map(
+            (e) => ExerciseDraft(
+              name: e.name,
+              exerciseType: e.type,
+              sets: e.sets,
+              reps: e.reps,
+              weightKg: e.weightKg,
+              addedWeightKg: e.addedWeightKg,
+              distanceKm: e.distanceKm,
+              durationMin: e.durationMin,
+              holdSeconds: e.holdSeconds,
+            ),
+          )
+          .toList(),
+      removedExerciseIds: removedIds,
+      isDirty: true,
+    );
+  }
+
+  void addExercise(ExerciseDraft draft) {
+    final nextExercises = [...state.exercises, draft];
+    var nextDuration = state.durationText;
+    final currentDuration = int.tryParse(state.durationText.trim()) ?? 0;
+    if (currentDuration <= 0 && (draft.durationMin ?? 0) > 0) {
+      final sum = nextExercises.fold<double>(
+        0.0,
+        (acc, e) => acc + (e.durationMin ?? 0.0),
+      );
+      if (sum > 0) nextDuration = '${sum.round()}';
+    }
+    state = state.copyWith(
+      exercises: nextExercises,
+      durationText: nextDuration,
       isDirty: true,
     );
   }
@@ -257,14 +339,26 @@ class WorkoutFormNotifier extends Notifier<WorkoutFormState> {
                       id: e.id,
                       createdAt: e.createdAt,
                       name: e.name,
+                      exerciseType: e.exerciseType,
                       sets: e.sets,
                       reps: e.reps,
                       weightKg: e.weightKg,
+                      distanceKm: e.distanceKm,
+                      durationMin: e.durationMin,
+                      holdSeconds: e.holdSeconds,
+                      addedWeightKg: e.addedWeightKg,
                     ),
                   )
                   .toList(),
               removedExerciseIds: state.removedExerciseIds,
             );
+
+    if (result.isSuccess) {
+      final recent = RecentExercisesStore(ref.read(sharedPreferencesProvider));
+      for (final ex in state.exercises) {
+        await recent.recordUsage(ex.name);
+      }
+    }
 
     state = state.copyWith(
       isSaving: false,

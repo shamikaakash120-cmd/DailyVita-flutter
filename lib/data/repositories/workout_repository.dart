@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/errors/result.dart';
 import '../../domain/entities/sync_metadata.dart';
+import '../../domain/exercise_type.dart';
 import '../local/app_database.dart';
 import '../local/daos/workout_dao.dart';
 import '../local/tables.dart';
@@ -178,9 +179,14 @@ class WorkoutRepository {
               userId: Value(userId),
               workoutId: Value(workoutId),
               name: Value(item.name.trim()),
+              exerciseType: Value(item.exerciseType),
               sets: Value(item.sets),
               reps: Value(item.reps),
               weightKg: Value(item.weightKg),
+              distanceKm: Value(item.distanceKm),
+              durationMin: Value(item.durationMin),
+              holdSeconds: Value(item.holdSeconds),
+              addedWeightKg: Value(item.addedWeightKg),
               orderIndex: Value(i),
               createdAt: Value(item.createdAt ?? now),
               updatedAt: Value(now),
@@ -222,8 +228,8 @@ class WorkoutRepository {
             userId: userId,
             workoutId: workoutId,
             name: name.trim(),
-            sets: sets,
-            reps: reps,
+            sets: Value(sets),
+            reps: Value(reps),
             weightKg: Value(weightKg),
             orderIndex: Value(orderIndex),
             createdAt: now,
@@ -283,15 +289,25 @@ class WorkoutExerciseInput {
     this.id,
     this.createdAt,
     required this.name,
-    required this.sets,
-    required this.reps,
-    required this.weightKg,
+    this.exerciseType = ExerciseType.strength,
+    this.sets = 0,
+    this.reps = 0,
+    this.weightKg = 0.0,
+    this.distanceKm,
+    this.durationMin,
+    this.holdSeconds,
+    this.addedWeightKg,
   });
 
   final String? id;
   final DateTime? createdAt;
   final String name;
+  final ExerciseType exerciseType;
   final int sets;
   final int reps;
   final double weightKg;
+  final double? distanceKm;
+  final double? durationMin;
+  final int? holdSeconds;
+  final double? addedWeightKg;
 }

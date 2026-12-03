@@ -20,6 +20,7 @@ class ProfileState {
     required this.calorieGoal,
     required this.waterGoal,
     required this.sleepGoal,
+    this.bodyWeightKg,
     required this.units,
     required this.themeMode,
     required this.reminders,
@@ -33,6 +34,7 @@ class ProfileState {
   final int calorieGoal;
   final int waterGoal;
   final double sleepGoal;
+  final double? bodyWeightKg;
   final UnitsPreference units;
   final ThemeMode themeMode;
   final ReminderSettings reminders;
@@ -73,6 +75,7 @@ final Provider<ProfileState> profileStateProvider = Provider<ProfileState>((ref)
     calorieGoal: goals?.calorieGoal ?? 2000,
     waterGoal: goals?.waterGoal ?? 8,
     sleepGoal: goals?.sleepGoal ?? 8.0,
+    bodyWeightKg: goals?.bodyWeightKg,
     units: units,
     themeMode: themeMode,
     reminders: reminders,
@@ -100,6 +103,8 @@ class ProfileActions {
     required int calorieGoal,
     required int waterGoal,
     required double sleepGoal,
+    double? bodyWeightKg,
+    bool updateBodyWeight = false,
   }) async {
     final userId = _ref.read(currentUserIdProvider);
     if (userId == null) {
@@ -114,6 +119,8 @@ class ProfileActions {
           calorieGoal: calorieGoal,
           waterGoal: waterGoal,
           sleepGoal: sleepGoal,
+          bodyWeightKg: bodyWeightKg,
+          updateBodyWeight: updateBodyWeight,
         );
   }
 

@@ -44,6 +44,22 @@ class FirestoreMapperUtils {
     return fallback;
   }
 
+  static int? parseNullableInt(Object? raw) {
+    if (raw == null) return null;
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    if (raw is String) return int.tryParse(raw);
+    return null;
+  }
+
+  static double? parseNullableDouble(Object? raw) {
+    if (raw == null) return null;
+    if (raw is double) return raw;
+    if (raw is num) return raw.toDouble();
+    if (raw is String) return double.tryParse(raw);
+    return null;
+  }
+
   static bool parseBool(Object? raw, {bool fallback = false}) {
     if (raw is bool) return raw;
     return fallback;

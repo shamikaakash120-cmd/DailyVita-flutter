@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/sync_metadata.dart';
+import '../../domain/exercise_type.dart';
 import 'daos/habits_dao.dart';
 import 'daos/meals_dao.dart';
 import 'daos/mood_entries_dao.dart';
@@ -44,7 +45,29 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(workoutExercises, workoutExercises.exerciseType);
+            await m.addColumn(workoutExercises, workoutExercises.distanceKm);
+            await m.addColumn(workoutExercises, workoutExercises.durationMin);
+            await m.addColumn(workoutExercises, workoutExercises.holdSeconds);
+            await m.addColumn(
+              workoutExercises,
+              workoutExercises.addedWeightKg,
+            );
+            await m.addColumn(userGoals, userGoals.bodyWeightKg);
+            await customStatement(
+              "UPDATE workout_exercises SET exercise_type = 'strength' "
+              "WHERE exercise_type IS NULL OR exercise_type = ''",
+            );
+          }
+        },
+      );
 }
 
 LazyDatabase _openConnection() {

@@ -213,6 +213,117 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
+  Future<void> _openBodyWeightSheet(ProfileState state) async {
+    final unit = state.units.weightUnit;
+    final formKey = GlobalKey<FormState>();
+    final initialText = state.bodyWeightKg != null
+        ? UnitsFormatter.formatWeight(
+            state.bodyWeightKg!,
+            unit,
+            includeUnit: false,
+          )
+        : '';
+    final controller = TextEditingController(text: initialText);
+    var submitted = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottomInset),
+              child: Form(
+                key: formKey,
+                autovalidateMode: submitted
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Body weight (optional)',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Used only for optional workout calorie estimates.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                    const SizedBox(height: 14),
+                    VitaTextField(
+                      label: 'Body weight (${unit.label})',
+                      controller: controller,
+                      hintText: unit == WeightUnit.kg ? '30-300' : '66-660',
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return null;
+                        final parsed = double.tryParse(v.trim());
+                        if (parsed == null) return 'Enter a valid weight';
+                        final kg = UnitsFormatter.displayToKg(parsed, unit);
+                        if (kg < 30 || kg > 300) {
+                          return 'Body weight must be between 30 and 300 kg';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    VitaButton(
+                      label: 'Save',
+                      onPressed: () async {
+                        if (!submitted) {
+                          setSheetState(() => submitted = true);
+                        }
+                        if (!(formKey.currentState?.validate() ?? false)) {
+                          return;
+                        }
+                        final raw = controller.text.trim();
+                        final bwKg = raw.isEmpty
+                            ? null
+                            : UnitsFormatter.displayToKg(
+                                double.parse(raw),
+                                unit,
+                              );
+                        final res =
+                            await ref.read(profileActionsProvider).saveGoals(
+                                  calorieGoal: state.calorieGoal,
+                                  waterGoal: state.waterGoal,
+                                  sleepGoal: state.sleepGoal,
+                                  bodyWeightKg: bwKg,
+                                  updateBodyWeight: true,
+                                );
+                        if (sheetContext.mounted) {
+                          Navigator.of(sheetContext).pop();
+                        }
+                        if (!mounted) return;
+                        res.when(
+                          success: (_) =>
+                              _showSnackBar('Body weight updated'),
+                          failure: (e) =>
+                              _showSnackBar(e.message, isError: true),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    controller.dispose();
+  }
+
   Future<void> _onToggleReminders(bool enabled) async {
     final ok = await ref
         .read(profileActionsProvider)
@@ -447,6 +558,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     label: 'Sleep',
                     value: '${state.sleepGoal.toStringAsFixed(1)} hours',
                     onTap: () => _openSleepGoalSheet(state),
+                  ),
+                  const Divider(height: 1),
+                  _GoalRow(
+                    icon: Icons.monitor_weight_outlined,
+                    label: 'Body weight',
+                    value: state.bodyWeightKg == null
+                        ? 'Not set'
+                        : UnitsFormatter.formatWeight(
+                            state.bodyWeightKg!,
+                            state.units.weightUnit,
+                          ),
+                    onTap: () => _openBodyWeightSheet(state),
                   ),
                 ],
               ),
