@@ -33,3 +33,7 @@ class SyncException extends AppException {
     super.cause,
   ]);
 }
+
+class ValidationException extends AppException {
+  const ValidationException(super.message, [super.cause]);
+}

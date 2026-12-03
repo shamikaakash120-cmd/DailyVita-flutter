@@ -55,6 +55,7 @@ class UnitsFormatter {
 
   static const double kgToLbFactor = 2.20462262185;
   static const double kmToMiFactor = 0.62137119224;
+  static const double gToOzFactor = 0.03527396195;
 
   static double _round(double value, int decimals) {
     final factor = math.pow(10, decimals);
@@ -140,5 +141,19 @@ class UnitsFormatter {
     final secs = totalSeconds % 60;
     final secsStr = secs.toString().padLeft(2, '0');
     return '$mins:$secsStr /${unit.label}';
+  }
+
+  /// Converts grams to ounces, rounded to 1 decimal place.
+  static double gToOz(double grams) => _round(grams * gToOzFactor, 1);
+
+  /// Converts ounces to grams, rounded to 1 decimal place.
+  static double ozToG(double oz) => _round(oz / gToOzFactor, 1);
+
+  /// Formats stored food [grams] for display according to [unit] (`g` or `oz`).
+  static String formatFoodGrams(double grams, WeightUnit unit) {
+    if (unit == WeightUnit.kg) {
+      return '${_cleanNumber(_round(grams, 1))} g';
+    }
+    return '${_cleanNumber(gToOz(grams))} oz';
   }
 }

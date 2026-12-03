@@ -1773,6 +1773,26 @@ class $MealsTable extends Meals with TableInfo<$MealsTable, Meal> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _quantityAmountMeta = const VerificationMeta(
+    'quantityAmount',
+  );
+  @override
+  late final GeneratedColumn<double> quantityAmount = GeneratedColumn<double>(
+    'quantity_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<MealQuantityUnit?, String>
+  quantityUnit = GeneratedColumn<String>(
+    'quantity_unit',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  ).withConverter<MealQuantityUnit?>($MealsTable.$converterquantityUnitn);
   static const VerificationMeta _notesMeta = const VerificationMeta('notes');
   @override
   late final GeneratedColumn<String> notes = GeneratedColumn<String>(
@@ -1807,6 +1827,8 @@ class $MealsTable extends Meals with TableInfo<$MealsTable, Meal> {
     proteinG,
     carbsG,
     fatG,
+    quantityAmount,
+    quantityUnit,
     notes,
     loggedAt,
   ];
@@ -1891,6 +1913,15 @@ class $MealsTable extends Meals with TableInfo<$MealsTable, Meal> {
         fatG.isAcceptableOrUnknown(data['fat_g']!, _fatGMeta),
       );
     }
+    if (data.containsKey('quantity_amount')) {
+      context.handle(
+        _quantityAmountMeta,
+        quantityAmount.isAcceptableOrUnknown(
+          data['quantity_amount']!,
+          _quantityAmountMeta,
+        ),
+      );
+    }
     if (data.containsKey('notes')) {
       context.handle(
         _notesMeta,
@@ -1966,6 +1997,16 @@ class $MealsTable extends Meals with TableInfo<$MealsTable, Meal> {
         DriftSqlType.double,
         data['${effectivePrefix}fat_g'],
       )!,
+      quantityAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}quantity_amount'],
+      ),
+      quantityUnit: $MealsTable.$converterquantityUnitn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}quantity_unit'],
+        ),
+      ),
       notes: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}notes'],
@@ -1986,6 +2027,14 @@ class $MealsTable extends Meals with TableInfo<$MealsTable, Meal> {
       const EnumNameConverter<SyncStatus>(SyncStatus.values);
   static JsonTypeConverter2<MealType, String, String> $convertermealType =
       const EnumNameConverter<MealType>(MealType.values);
+  static JsonTypeConverter2<MealQuantityUnit, String, String>
+  $converterquantityUnit = const EnumNameConverter<MealQuantityUnit>(
+    MealQuantityUnit.values,
+  );
+  static JsonTypeConverter2<MealQuantityUnit?, String?, String?>
+  $converterquantityUnitn = JsonTypeConverter2.asNullable(
+    $converterquantityUnit,
+  );
 }
 
 class Meal extends DataClass implements Insertable<Meal> {
@@ -2001,6 +2050,8 @@ class Meal extends DataClass implements Insertable<Meal> {
   final double proteinG;
   final double carbsG;
   final double fatG;
+  final double? quantityAmount;
+  final MealQuantityUnit? quantityUnit;
   final String? notes;
   final DateTime loggedAt;
   const Meal({
@@ -2016,6 +2067,8 @@ class Meal extends DataClass implements Insertable<Meal> {
     required this.proteinG,
     required this.carbsG,
     required this.fatG,
+    this.quantityAmount,
+    this.quantityUnit,
     this.notes,
     required this.loggedAt,
   });
@@ -2042,6 +2095,14 @@ class Meal extends DataClass implements Insertable<Meal> {
     map['protein_g'] = Variable<double>(proteinG);
     map['carbs_g'] = Variable<double>(carbsG);
     map['fat_g'] = Variable<double>(fatG);
+    if (!nullToAbsent || quantityAmount != null) {
+      map['quantity_amount'] = Variable<double>(quantityAmount);
+    }
+    if (!nullToAbsent || quantityUnit != null) {
+      map['quantity_unit'] = Variable<String>(
+        $MealsTable.$converterquantityUnitn.toSql(quantityUnit),
+      );
+    }
     if (!nullToAbsent || notes != null) {
       map['notes'] = Variable<String>(notes);
     }
@@ -2063,6 +2124,12 @@ class Meal extends DataClass implements Insertable<Meal> {
       proteinG: Value(proteinG),
       carbsG: Value(carbsG),
       fatG: Value(fatG),
+      quantityAmount: quantityAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quantityAmount),
+      quantityUnit: quantityUnit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quantityUnit),
       notes: notes == null && nullToAbsent
           ? const Value.absent()
           : Value(notes),
@@ -2092,6 +2159,10 @@ class Meal extends DataClass implements Insertable<Meal> {
       proteinG: serializer.fromJson<double>(json['proteinG']),
       carbsG: serializer.fromJson<double>(json['carbsG']),
       fatG: serializer.fromJson<double>(json['fatG']),
+      quantityAmount: serializer.fromJson<double?>(json['quantityAmount']),
+      quantityUnit: $MealsTable.$converterquantityUnitn.fromJson(
+        serializer.fromJson<String?>(json['quantityUnit']),
+      ),
       notes: serializer.fromJson<String?>(json['notes']),
       loggedAt: serializer.fromJson<DateTime>(json['loggedAt']),
     );
@@ -2116,6 +2187,10 @@ class Meal extends DataClass implements Insertable<Meal> {
       'proteinG': serializer.toJson<double>(proteinG),
       'carbsG': serializer.toJson<double>(carbsG),
       'fatG': serializer.toJson<double>(fatG),
+      'quantityAmount': serializer.toJson<double?>(quantityAmount),
+      'quantityUnit': serializer.toJson<String?>(
+        $MealsTable.$converterquantityUnitn.toJson(quantityUnit),
+      ),
       'notes': serializer.toJson<String?>(notes),
       'loggedAt': serializer.toJson<DateTime>(loggedAt),
     };
@@ -2134,6 +2209,8 @@ class Meal extends DataClass implements Insertable<Meal> {
     double? proteinG,
     double? carbsG,
     double? fatG,
+    Value<double?> quantityAmount = const Value.absent(),
+    Value<MealQuantityUnit?> quantityUnit = const Value.absent(),
     Value<String?> notes = const Value.absent(),
     DateTime? loggedAt,
   }) => Meal(
@@ -2149,6 +2226,10 @@ class Meal extends DataClass implements Insertable<Meal> {
     proteinG: proteinG ?? this.proteinG,
     carbsG: carbsG ?? this.carbsG,
     fatG: fatG ?? this.fatG,
+    quantityAmount: quantityAmount.present
+        ? quantityAmount.value
+        : this.quantityAmount,
+    quantityUnit: quantityUnit.present ? quantityUnit.value : this.quantityUnit,
     notes: notes.present ? notes.value : this.notes,
     loggedAt: loggedAt ?? this.loggedAt,
   );
@@ -2168,6 +2249,12 @@ class Meal extends DataClass implements Insertable<Meal> {
       proteinG: data.proteinG.present ? data.proteinG.value : this.proteinG,
       carbsG: data.carbsG.present ? data.carbsG.value : this.carbsG,
       fatG: data.fatG.present ? data.fatG.value : this.fatG,
+      quantityAmount: data.quantityAmount.present
+          ? data.quantityAmount.value
+          : this.quantityAmount,
+      quantityUnit: data.quantityUnit.present
+          ? data.quantityUnit.value
+          : this.quantityUnit,
       notes: data.notes.present ? data.notes.value : this.notes,
       loggedAt: data.loggedAt.present ? data.loggedAt.value : this.loggedAt,
     );
@@ -2188,6 +2275,8 @@ class Meal extends DataClass implements Insertable<Meal> {
           ..write('proteinG: $proteinG, ')
           ..write('carbsG: $carbsG, ')
           ..write('fatG: $fatG, ')
+          ..write('quantityAmount: $quantityAmount, ')
+          ..write('quantityUnit: $quantityUnit, ')
           ..write('notes: $notes, ')
           ..write('loggedAt: $loggedAt')
           ..write(')'))
@@ -2208,6 +2297,8 @@ class Meal extends DataClass implements Insertable<Meal> {
     proteinG,
     carbsG,
     fatG,
+    quantityAmount,
+    quantityUnit,
     notes,
     loggedAt,
   );
@@ -2227,6 +2318,8 @@ class Meal extends DataClass implements Insertable<Meal> {
           other.proteinG == this.proteinG &&
           other.carbsG == this.carbsG &&
           other.fatG == this.fatG &&
+          other.quantityAmount == this.quantityAmount &&
+          other.quantityUnit == this.quantityUnit &&
           other.notes == this.notes &&
           other.loggedAt == this.loggedAt);
 }
@@ -2244,6 +2337,8 @@ class MealsCompanion extends UpdateCompanion<Meal> {
   final Value<double> proteinG;
   final Value<double> carbsG;
   final Value<double> fatG;
+  final Value<double?> quantityAmount;
+  final Value<MealQuantityUnit?> quantityUnit;
   final Value<String?> notes;
   final Value<DateTime> loggedAt;
   final Value<int> rowid;
@@ -2260,6 +2355,8 @@ class MealsCompanion extends UpdateCompanion<Meal> {
     this.proteinG = const Value.absent(),
     this.carbsG = const Value.absent(),
     this.fatG = const Value.absent(),
+    this.quantityAmount = const Value.absent(),
+    this.quantityUnit = const Value.absent(),
     this.notes = const Value.absent(),
     this.loggedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -2277,6 +2374,8 @@ class MealsCompanion extends UpdateCompanion<Meal> {
     this.proteinG = const Value.absent(),
     this.carbsG = const Value.absent(),
     this.fatG = const Value.absent(),
+    this.quantityAmount = const Value.absent(),
+    this.quantityUnit = const Value.absent(),
     this.notes = const Value.absent(),
     required DateTime loggedAt,
     this.rowid = const Value.absent(),
@@ -2301,6 +2400,8 @@ class MealsCompanion extends UpdateCompanion<Meal> {
     Expression<double>? proteinG,
     Expression<double>? carbsG,
     Expression<double>? fatG,
+    Expression<double>? quantityAmount,
+    Expression<String>? quantityUnit,
     Expression<String>? notes,
     Expression<DateTime>? loggedAt,
     Expression<int>? rowid,
@@ -2318,6 +2419,8 @@ class MealsCompanion extends UpdateCompanion<Meal> {
       if (proteinG != null) 'protein_g': proteinG,
       if (carbsG != null) 'carbs_g': carbsG,
       if (fatG != null) 'fat_g': fatG,
+      if (quantityAmount != null) 'quantity_amount': quantityAmount,
+      if (quantityUnit != null) 'quantity_unit': quantityUnit,
       if (notes != null) 'notes': notes,
       if (loggedAt != null) 'logged_at': loggedAt,
       if (rowid != null) 'rowid': rowid,
@@ -2337,6 +2440,8 @@ class MealsCompanion extends UpdateCompanion<Meal> {
     Value<double>? proteinG,
     Value<double>? carbsG,
     Value<double>? fatG,
+    Value<double?>? quantityAmount,
+    Value<MealQuantityUnit?>? quantityUnit,
     Value<String?>? notes,
     Value<DateTime>? loggedAt,
     Value<int>? rowid,
@@ -2354,6 +2459,8 @@ class MealsCompanion extends UpdateCompanion<Meal> {
       proteinG: proteinG ?? this.proteinG,
       carbsG: carbsG ?? this.carbsG,
       fatG: fatG ?? this.fatG,
+      quantityAmount: quantityAmount ?? this.quantityAmount,
+      quantityUnit: quantityUnit ?? this.quantityUnit,
       notes: notes ?? this.notes,
       loggedAt: loggedAt ?? this.loggedAt,
       rowid: rowid ?? this.rowid,
@@ -2403,6 +2510,14 @@ class MealsCompanion extends UpdateCompanion<Meal> {
     if (fatG.present) {
       map['fat_g'] = Variable<double>(fatG.value);
     }
+    if (quantityAmount.present) {
+      map['quantity_amount'] = Variable<double>(quantityAmount.value);
+    }
+    if (quantityUnit.present) {
+      map['quantity_unit'] = Variable<String>(
+        $MealsTable.$converterquantityUnitn.toSql(quantityUnit.value),
+      );
+    }
     if (notes.present) {
       map['notes'] = Variable<String>(notes.value);
     }
@@ -2430,6 +2545,8 @@ class MealsCompanion extends UpdateCompanion<Meal> {
           ..write('proteinG: $proteinG, ')
           ..write('carbsG: $carbsG, ')
           ..write('fatG: $fatG, ')
+          ..write('quantityAmount: $quantityAmount, ')
+          ..write('quantityUnit: $quantityUnit, ')
           ..write('notes: $notes, ')
           ..write('loggedAt: $loggedAt, ')
           ..write('rowid: $rowid')
@@ -6058,6 +6175,8 @@ typedef $$MealsTableCreateCompanionBuilder = MealsCompanion Function({
   Value<double> proteinG,
   Value<double> carbsG,
   Value<double> fatG,
+  Value<double?> quantityAmount,
+  Value<MealQuantityUnit?> quantityUnit,
   Value<String?> notes,
   required DateTime loggedAt,
   Value<int> rowid,
@@ -6075,6 +6194,8 @@ typedef $$MealsTableUpdateCompanionBuilder = MealsCompanion Function({
   Value<double> proteinG,
   Value<double> carbsG,
   Value<double> fatG,
+  Value<double?> quantityAmount,
+  Value<MealQuantityUnit?> quantityUnit,
   Value<String?> notes,
   Value<DateTime> loggedAt,
   Value<int> rowid,
@@ -6148,6 +6269,17 @@ class $$MealsTableFilterComposer extends Composer<_$AppDatabase, $MealsTable> {
   ColumnFilters<double> get fatG => $composableBuilder(
     column: $table.fatG,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get quantityAmount => $composableBuilder(
+    column: $table.quantityAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MealQuantityUnit?, MealQuantityUnit, String>
+  get quantityUnit => $composableBuilder(
+    column: $table.quantityUnit,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<String> get notes => $composableBuilder(
@@ -6230,6 +6362,16 @@ class $$MealsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get quantityAmount => $composableBuilder(
+    column: $table.quantityAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get quantityUnit => $composableBuilder(
+    column: $table.quantityUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get notes => $composableBuilder(
     column: $table.notes,
     builder: (column) => ColumnOrderings(column),
@@ -6289,6 +6431,17 @@ class $$MealsTableAnnotationComposer
   GeneratedColumn<double> get fatG =>
       $composableBuilder(column: $table.fatG, builder: (column) => column);
 
+  GeneratedColumn<double> get quantityAmount => $composableBuilder(
+    column: $table.quantityAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<MealQuantityUnit?, String>
+  get quantityUnit => $composableBuilder(
+    column: $table.quantityUnit,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get notes =>
       $composableBuilder(column: $table.notes, builder: (column) => column);
 
@@ -6336,6 +6489,8 @@ class $$MealsTableTableManager
                 Value<double> proteinG = const Value.absent(),
                 Value<double> carbsG = const Value.absent(),
                 Value<double> fatG = const Value.absent(),
+                Value<double?> quantityAmount = const Value.absent(),
+                Value<MealQuantityUnit?> quantityUnit = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 Value<DateTime> loggedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -6352,6 +6507,8 @@ class $$MealsTableTableManager
                 proteinG: proteinG,
                 carbsG: carbsG,
                 fatG: fatG,
+                quantityAmount: quantityAmount,
+                quantityUnit: quantityUnit,
                 notes: notes,
                 loggedAt: loggedAt,
                 rowid: rowid,
@@ -6370,6 +6527,8 @@ class $$MealsTableTableManager
                 Value<double> proteinG = const Value.absent(),
                 Value<double> carbsG = const Value.absent(),
                 Value<double> fatG = const Value.absent(),
+                Value<double?> quantityAmount = const Value.absent(),
+                Value<MealQuantityUnit?> quantityUnit = const Value.absent(),
                 Value<String?> notes = const Value.absent(),
                 required DateTime loggedAt,
                 Value<int> rowid = const Value.absent(),
@@ -6386,6 +6545,8 @@ class $$MealsTableTableManager
                 proteinG: proteinG,
                 carbsG: carbsG,
                 fatG: fatG,
+                quantityAmount: quantityAmount,
+                quantityUnit: quantityUnit,
                 notes: notes,
                 loggedAt: loggedAt,
                 rowid: rowid,

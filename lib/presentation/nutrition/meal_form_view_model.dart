@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/constants/food_library.dart';
 import '../../core/constants/quick_add_foods.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/result.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
+import '../../domain/meal_nutrition_scaler.dart';
 import '../../providers/app_providers.dart';
 
 @immutable
@@ -41,6 +43,14 @@ class MealFormState {
     this.isDirty = false,
     this.name = '',
     required this.mealType,
+    this.quantityAmountText = '',
+    this.quantityUnit = MealQuantityUnit.g,
+    this.entryMode = MealNutritionEntryMode.total,
+    this.per100CaloriesText = '',
+    this.per100ProteinText = '',
+    this.per100CarbsText = '',
+    this.per100FatText = '',
+    this.servingSizeG,
     this.caloriesText = '',
     this.proteinText = '',
     this.carbsText = '',
@@ -58,6 +68,14 @@ class MealFormState {
   final bool isDirty;
   final String name;
   final MealType mealType;
+  final String quantityAmountText;
+  final MealQuantityUnit quantityUnit;
+  final MealNutritionEntryMode entryMode;
+  final String per100CaloriesText;
+  final String per100ProteinText;
+  final String per100CarbsText;
+  final String per100FatText;
+  final double? servingSizeG;
   final String caloriesText;
   final String proteinText;
   final String carbsText;
@@ -68,6 +86,19 @@ class MealFormState {
 
   bool get isEditMode => mealId != null;
 
+  double? get parsedAmount {
+    final trimmed = quantityAmountText.trim();
+    if (trimmed.isEmpty) return null;
+    return double.tryParse(trimmed);
+  }
+
+  ScaledNutritionTotals get liveTotals => ScaledNutritionTotals(
+        calories: int.tryParse(caloriesText.trim()) ?? 0,
+        proteinG: double.tryParse(proteinText.trim()) ?? 0,
+        carbsG: double.tryParse(carbsText.trim()) ?? 0,
+        fatG: double.tryParse(fatText.trim()) ?? 0,
+      );
+
   MealFormState copyWith({
     Meal? existingMeal,
     bool? isLoading,
@@ -76,6 +107,15 @@ class MealFormState {
     bool? isDirty,
     String? name,
     MealType? mealType,
+    String? quantityAmountText,
+    MealQuantityUnit? quantityUnit,
+    MealNutritionEntryMode? entryMode,
+    String? per100CaloriesText,
+    String? per100ProteinText,
+    String? per100CarbsText,
+    String? per100FatText,
+    double? servingSizeG,
+    bool clearServingSizeG = false,
     String? caloriesText,
     String? proteinText,
     String? carbsText,
@@ -93,6 +133,15 @@ class MealFormState {
       isDirty: isDirty ?? this.isDirty,
       name: name ?? this.name,
       mealType: mealType ?? this.mealType,
+      quantityAmountText: quantityAmountText ?? this.quantityAmountText,
+      quantityUnit: quantityUnit ?? this.quantityUnit,
+      entryMode: entryMode ?? this.entryMode,
+      per100CaloriesText: per100CaloriesText ?? this.per100CaloriesText,
+      per100ProteinText: per100ProteinText ?? this.per100ProteinText,
+      per100CarbsText: per100CarbsText ?? this.per100CarbsText,
+      per100FatText: per100FatText ?? this.per100FatText,
+      servingSizeG:
+          clearServingSizeG ? null : (servingSizeG ?? this.servingSizeG),
       caloriesText: caloriesText ?? this.caloriesText,
       proteinText: proteinText ?? this.proteinText,
       carbsText: carbsText ?? this.carbsText,
@@ -104,7 +153,7 @@ class MealFormState {
   }
 }
 
-/// ViewModel managing add/edit meal state, quick-add presets, and Drift writes.
+/// ViewModel managing add/edit meal state, quick-add presets, scaling, and Drift writes.
 class MealFormNotifier extends Notifier<MealFormState> {
   MealFormNotifier(this.args);
 
@@ -160,6 +209,11 @@ class MealFormNotifier extends Notifier<MealFormState> {
         existingMeal: meal,
         name: meal.name,
         mealType: meal.mealType,
+        quantityAmountText: meal.quantityAmount != null
+            ? MealNutritionScaler.formatQuantityNumber(meal.quantityAmount!)
+            : '',
+        quantityUnit: meal.quantityUnit ?? MealQuantityUnit.g,
+        entryMode: MealNutritionEntryMode.total,
         caloriesText: '${meal.calories}',
         proteinText: _formatMacro(meal.proteinG),
         carbsText: _formatMacro(meal.carbsG),
@@ -177,27 +231,187 @@ class MealFormNotifier extends Notifier<MealFormState> {
 
   String _formatMacro(double value) {
     if (value <= 0) return '';
-    return value == value.roundToDouble()
-        ? '${value.toInt()}'
-        : value.toStringAsFixed(1);
+    return MealNutritionScaler.formatQuantityNumber(
+      MealNutritionScaler.roundMacro(value),
+    );
   }
 
-  void setName(String value) => state = state.copyWith(name: value, isDirty: true);
+  MealFormState _recalculateTotals(MealFormState next) {
+    if (next.entryMode != MealNutritionEntryMode.per100) return next;
+    final amount = next.parsedAmount;
+    if (amount == null || !MealNutritionScaler.isValidAmount(amount)) {
+      return next.copyWith(
+        caloriesText: '',
+        proteinText: '',
+        carbsText: '',
+        fatText: '',
+      );
+    }
+    final calPer100 = double.tryParse(next.per100CaloriesText.trim()) ?? 0;
+    final pPer100 = double.tryParse(next.per100ProteinText.trim()) ?? 0;
+    final cPer100 = double.tryParse(next.per100CarbsText.trim()) ?? 0;
+    final fPer100 = double.tryParse(next.per100FatText.trim()) ?? 0;
+
+    final ScaledNutritionTotals totals;
+    if (next.quantityUnit == MealQuantityUnit.serving) {
+      if (next.servingSizeG != null) {
+        totals = MealNutritionScaler.scalePer100(
+          amount: amount * next.servingSizeG!,
+          caloriesPer100: calPer100,
+          proteinPer100: pPer100,
+          carbsPer100: cPer100,
+          fatPer100: fPer100,
+        );
+      } else {
+        totals = MealNutritionScaler.scalePerServing(
+          servings: amount,
+          caloriesPerServing: calPer100,
+          proteinPerServing: pPer100,
+          carbsPerServing: cPer100,
+          fatPerServing: fPer100,
+        );
+      }
+    } else {
+      totals = MealNutritionScaler.scalePer100(
+        amount: amount,
+        caloriesPer100: calPer100,
+        proteinPer100: pPer100,
+        carbsPer100: cPer100,
+        fatPer100: fPer100,
+      );
+    }
+
+    return next.copyWith(
+      caloriesText: '${totals.calories}',
+      proteinText: _formatMacro(totals.proteinG),
+      carbsText: _formatMacro(totals.carbsG),
+      fatText: _formatMacro(totals.fatG),
+    );
+  }
+
+  void setName(String value) =>
+      state = state.copyWith(name: value, isDirty: true);
 
   void setMealType(MealType type) =>
       state = state.copyWith(mealType: type, isDirty: true);
 
-  void setCaloriesText(String value) =>
-      state = state.copyWith(caloriesText: value, isDirty: true);
+  void setQuantityAmountText(String value) {
+    final next = state.copyWith(quantityAmountText: value, isDirty: true);
+    state = _recalculateTotals(next);
+  }
 
-  void setProteinText(String value) =>
-      state = state.copyWith(proteinText: value, isDirty: true);
+  void setQuantityUnit(MealQuantityUnit unit) {
+    final next = state.copyWith(quantityUnit: unit, isDirty: true);
+    state = _recalculateTotals(next);
+  }
 
-  void setCarbsText(String value) =>
-      state = state.copyWith(carbsText: value, isDirty: true);
+  void setPortionShortcut(double amount) {
+    final formatted = MealNutritionScaler.formatQuantityNumber(amount);
+    final next = state.copyWith(quantityAmountText: formatted, isDirty: true);
+    state = _recalculateTotals(next);
+  }
 
-  void setFatText(String value) =>
-      state = state.copyWith(fatText: value, isDirty: true);
+  void stepAmount(double delta) {
+    final current = state.parsedAmount ?? 0;
+    final minVal = state.quantityUnit == MealQuantityUnit.serving ? 0.5 : 10.0;
+    final updated = (current + delta).clamp(minVal, MealNutritionScaler.maxAmount);
+    final formatted = MealNutritionScaler.formatQuantityNumber(updated);
+    final next = state.copyWith(quantityAmountText: formatted, isDirty: true);
+    state = _recalculateTotals(next);
+  }
+
+  void setEntryMode(MealNutritionEntryMode mode) {
+    if (mode == state.entryMode) return;
+    if (mode == MealNutritionEntryMode.per100) {
+      var next = state.copyWith(entryMode: mode, isDirty: true);
+      final hasPer100 = next.per100CaloriesText.trim().isNotEmpty;
+      final amount = next.parsedAmount;
+      final totalCal = int.tryParse(next.caloriesText.trim());
+      if (!hasPer100 &&
+          amount != null &&
+          MealNutritionScaler.isValidAmount(amount) &&
+          totalCal != null &&
+          totalCal > 0) {
+        final derived = MealNutritionScaler.derivePer100FromTotals(
+          amount: amount,
+          totalCalories: totalCal,
+          totalProteinG: double.tryParse(next.proteinText.trim()) ?? 0,
+          totalCarbsG: double.tryParse(next.carbsText.trim()) ?? 0,
+          totalFatG: double.tryParse(next.fatText.trim()) ?? 0,
+        );
+        next = next.copyWith(
+          per100CaloriesText:
+              MealNutritionScaler.formatQuantityNumber(derived.calories),
+          per100ProteinText: _formatMacro(derived.protein),
+          per100CarbsText: _formatMacro(derived.carbs),
+          per100FatText: _formatMacro(derived.fat),
+        );
+      }
+      state = _recalculateTotals(next);
+    } else {
+      state = state.copyWith(entryMode: mode, isDirty: true);
+    }
+  }
+
+  void setPer100CaloriesText(String value) {
+    final next = state.copyWith(
+      per100CaloriesText: value,
+      clearServingSizeG: true,
+      isDirty: true,
+    );
+    state = _recalculateTotals(next);
+  }
+
+  void setPer100ProteinText(String value) {
+    final next = state.copyWith(
+      per100ProteinText: value,
+      clearServingSizeG: true,
+      isDirty: true,
+    );
+    state = _recalculateTotals(next);
+  }
+
+  void setPer100CarbsText(String value) {
+    final next = state.copyWith(
+      per100CarbsText: value,
+      clearServingSizeG: true,
+      isDirty: true,
+    );
+    state = _recalculateTotals(next);
+  }
+
+  void setPer100FatText(String value) {
+    final next = state.copyWith(
+      per100FatText: value,
+      clearServingSizeG: true,
+      isDirty: true,
+    );
+    state = _recalculateTotals(next);
+  }
+
+  void setCaloriesText(String value) => state = state.copyWith(
+        caloriesText: value,
+        entryMode: MealNutritionEntryMode.total,
+        isDirty: true,
+      );
+
+  void setProteinText(String value) => state = state.copyWith(
+        proteinText: value,
+        entryMode: MealNutritionEntryMode.total,
+        isDirty: true,
+      );
+
+  void setCarbsText(String value) => state = state.copyWith(
+        carbsText: value,
+        entryMode: MealNutritionEntryMode.total,
+        isDirty: true,
+      );
+
+  void setFatText(String value) => state = state.copyWith(
+        fatText: value,
+        entryMode: MealNutritionEntryMode.total,
+        isDirty: true,
+      );
 
   void setNotes(String value) =>
       state = state.copyWith(notes: value, isDirty: true);
@@ -205,9 +419,55 @@ class MealFormNotifier extends Notifier<MealFormState> {
   void setLoggedAt(DateTime value) =>
       state = state.copyWith(loggedAt: value, isDirty: true);
 
+  void applyFoodItem(FoodItem item) {
+    final next = state.copyWith(
+      name: item.name,
+      quantityAmountText:
+          MealNutritionScaler.formatQuantityNumber(item.defaultAmount),
+      quantityUnit: item.defaultUnit,
+      entryMode: MealNutritionEntryMode.per100,
+      per100CaloriesText:
+          MealNutritionScaler.formatQuantityNumber(item.caloriesPer100),
+      per100ProteinText: _formatMacro(item.proteinPer100),
+      per100CarbsText: _formatMacro(item.carbsPer100),
+      per100FatText: _formatMacro(item.fatPer100),
+      servingSizeG: item.servingSizeG,
+      clearServingSizeG: item.servingSizeG == null,
+      isDirty: true,
+    );
+    state = _recalculateTotals(next);
+    RecentFoodsStore.recordRecent(item.id);
+  }
+
   void applyQuickAdd(QuickAddFood food) {
+    if (food.caloriesPer100 != null &&
+        food.defaultAmount != null &&
+        food.defaultUnit != null) {
+      final next = state.copyWith(
+        name: food.name,
+        quantityAmountText:
+            MealNutritionScaler.formatQuantityNumber(food.defaultAmount!),
+        quantityUnit: food.defaultUnit!,
+        entryMode: MealNutritionEntryMode.per100,
+        per100CaloriesText:
+            MealNutritionScaler.formatQuantityNumber(food.caloriesPer100!),
+        per100ProteinText: _formatMacro(food.proteinPer100 ?? 0),
+        per100CarbsText: _formatMacro(food.carbsPer100 ?? 0),
+        per100FatText: _formatMacro(food.fatPer100 ?? 0),
+        servingSizeG: food.servingSizeG,
+        clearServingSizeG: food.servingSizeG == null,
+        isDirty: true,
+      );
+      state = _recalculateTotals(next);
+      if (food.libraryId != null) {
+        RecentFoodsStore.recordRecent(food.libraryId!);
+      }
+      return;
+    }
+
     state = state.copyWith(
       name: food.name,
+      entryMode: MealNutritionEntryMode.total,
       caloriesText: '${food.calories}',
       proteinText: _formatMacro(food.proteinG),
       carbsText: _formatMacro(food.carbsG),
@@ -227,6 +487,8 @@ class MealFormNotifier extends Notifier<MealFormState> {
     final carbs = double.tryParse(state.carbsText.trim()) ?? 0.0;
     final fat = double.tryParse(state.fatText.trim()) ?? 0.0;
     final trimmedNotes = state.notes.trim();
+    final amount = state.parsedAmount;
+    final unit = amount != null ? state.quantityUnit : null;
 
     state = state.copyWith(isSaving: true);
     final repo = ref.read(mealRepositoryProvider);
@@ -241,6 +503,8 @@ class MealFormNotifier extends Notifier<MealFormState> {
         proteinG: protein,
         carbsG: carbs,
         fatG: fat,
+        quantityAmount: amount,
+        quantityUnit: unit,
         notes: trimmedNotes.isEmpty ? null : trimmedNotes,
         loggedAt: state.loggedAt,
       );
@@ -257,6 +521,8 @@ class MealFormNotifier extends Notifier<MealFormState> {
         proteinG: protein,
         carbsG: carbs,
         fatG: fat,
+        quantityAmount: amount,
+        quantityUnit: unit,
         notes: trimmedNotes.isEmpty ? null : trimmedNotes,
         loggedAt: state.loggedAt,
       );

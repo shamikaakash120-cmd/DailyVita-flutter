@@ -1,3 +1,5 @@
+import '../../domain/meal_nutrition_scaler.dart';
+
 /// Reusable pure form validators enforcing clean input across DailyVita forms.
 class FormValidators {
   const FormValidators._();
@@ -301,6 +303,35 @@ class FormValidators {
     final parsed = int.tryParse(value.trim());
     if (parsed == null || parsed < 1 || parsed > 3600) {
       return 'Seconds per hold must be between 1 and 3600';
+    }
+    return null;
+  }
+
+  static String? mealAmount(String? value, {bool required = false}) {
+    return MealNutritionScaler.validateOptionalAmount(
+      value,
+      required: required,
+    );
+  }
+
+  static String? per100Calories(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Calories per 100 is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 0 || parsed > 1000) {
+      return 'Enter between 0 and 1000 kcal';
+    }
+    return null;
+  }
+
+  static String? per100Macro(String? value, {String label = 'Macro'}) {
+    if (value == null || value.trim().isEmpty) {
+      return null;
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed < 0 || parsed > 100) {
+      return '$label per 100 must be between 0 and 100 g';
     }
     return null;
   }

@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/errors/app_exception.dart';
 import '../../core/errors/result.dart';
 import '../../core/utils/date_utils.dart';
 import '../../domain/entities/sync_metadata.dart';
+import '../../domain/meal_nutrition_scaler.dart';
 import '../local/app_database.dart';
 import '../local/daos/meals_dao.dart';
 import '../local/tables.dart';
@@ -45,9 +47,27 @@ class MealRepository {
     double proteinG = 0.0,
     double carbsG = 0.0,
     double fatG = 0.0,
+    double? quantityAmount,
+    MealQuantityUnit? quantityUnit,
     String? notes,
     required DateTime loggedAt,
-  }) {
+  }) async {
+    final validationError = _validateMealInputs(
+      name: name,
+      calories: calories,
+      proteinG: proteinG,
+      carbsG: carbsG,
+      fatG: fatG,
+      quantityAmount: quantityAmount,
+    );
+    if (validationError != null) {
+      return Failure(ValidationException(validationError));
+    }
+
+    final resolvedUnit = quantityAmount != null
+        ? (quantityUnit ?? MealQuantityUnit.g)
+        : null;
+
     final id = _uuid.v4();
     final now = DateTime.now();
     return guardLocalWrite(
@@ -62,6 +82,8 @@ class MealRepository {
             proteinG: Value(proteinG),
             carbsG: Value(carbsG),
             fatG: Value(fatG),
+            quantityAmount: Value(quantityAmount),
+            quantityUnit: Value(resolvedUnit),
             notes: Value(notes?.trim()),
             loggedAt: loggedAt,
             createdAt: now,
@@ -84,9 +106,27 @@ class MealRepository {
     required double proteinG,
     required double carbsG,
     required double fatG,
+    double? quantityAmount,
+    MealQuantityUnit? quantityUnit,
     String? notes,
     required DateTime loggedAt,
-  }) {
+  }) async {
+    final validationError = _validateMealInputs(
+      name: name,
+      calories: calories,
+      proteinG: proteinG,
+      carbsG: carbsG,
+      fatG: fatG,
+      quantityAmount: quantityAmount,
+    );
+    if (validationError != null) {
+      return Failure(ValidationException(validationError));
+    }
+
+    final resolvedUnit = quantityAmount != null
+        ? (quantityUnit ?? MealQuantityUnit.g)
+        : null;
+
     return guardLocalWrite(
       write: () => _mealsDao.updateMeal(
         MealsCompanion(
@@ -98,6 +138,8 @@ class MealRepository {
           proteinG: Value(proteinG),
           carbsG: Value(carbsG),
           fatG: Value(fatG),
+          quantityAmount: Value(quantityAmount),
+          quantityUnit: Value(resolvedUnit),
           notes: Value(notes?.trim()),
           loggedAt: Value(loggedAt),
           createdAt: Value(existing.createdAt),
@@ -109,6 +151,30 @@ class MealRepository {
       onSyncTrigger: _onSyncRequested,
       errorMessage: 'Unable to update meal locally.',
     );
+  }
+
+  String? _validateMealInputs({
+    required String name,
+    required int calories,
+    required double proteinG,
+    required double carbsG,
+    required double fatG,
+    required double? quantityAmount,
+  }) {
+    if (name.trim().length < 2 || name.trim().length > 60) {
+      return 'Meal name must be between 2 and 60 characters';
+    }
+    if (calories < 1 || calories > 5000) {
+      return 'Calories must be between 1 and 5000 kcal';
+    }
+    if (proteinG < 0 || carbsG < 0 || fatG < 0) {
+      return 'Macros cannot be negative';
+    }
+    if (quantityAmount != null &&
+        !MealNutritionScaler.isValidAmount(quantityAmount)) {
+      return 'Enter an amount between 1 and 5000';
+    }
+    return null;
   }
 
   Future<Result<void>> deleteMeal(String mealId) {

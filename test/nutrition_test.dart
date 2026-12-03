@@ -189,8 +189,9 @@ void main() {
       expect(find.text('0 of 2000 kcal'), findsOneWidget);
     });
 
-    testWidgets('date selector moves between days and disables next on today',
-        (tester) async {
+    testWidgets('date selector moves between days and disables next on today', (
+      tester,
+    ) async {
       when(() => mealRepo.watchMealsForDay('u1', any()))
           .thenAnswer((_) => Stream.value(const []));
 
@@ -225,8 +226,9 @@ void main() {
       expect(nextBtnYesterday.onPressed, isNotNull);
     });
 
-    testWidgets('swiping a meal to delete shows Undo SnackBar and restores',
-        (tester) async {
+    testWidgets('swiping a meal to delete shows Undo SnackBar and restores', (
+      tester,
+    ) async {
       final now = DateTime.now();
       final meal = Meal(
         id: 'meal-1',
@@ -280,33 +282,42 @@ void main() {
     });
 
     testWidgets(
-        'MealFormScreen shows "Enter a value between 1 and 5000" for calories 0 and fills fields on Quick add',
-        (tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            currentUserIdProvider.overrideWithValue('u1'),
-            mealRepositoryProvider.overrideWithValue(mealRepo),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const MealFormScreen(),
+      'MealFormScreen shows "Enter a value between 1 and 5000" for calories 0 and fills fields on Quick add',
+      (tester) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              currentUserIdProvider.overrideWithValue('u1'),
+              mealRepositoryProvider.overrideWithValue(mealRepo),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const MealFormScreen(),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Banana 105'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Chicken breast'));
+        await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(TextFormField, 'Banana'), findsOneWidget);
-      expect(find.widgetWithText(TextFormField, '105'), findsOneWidget);
+        expect(
+          find.widgetWithText(TextFormField, 'Chicken breast'),
+          findsOneWidget,
+        );
+        expect(find.widgetWithText(TextFormField, '150'), findsOneWidget);
 
-      await tester.enterText(find.widgetWithText(TextFormField, '105'), '0');
-      await tester.tap(find.text('Save meal'));
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Total'));
+        await tester.tap(find.text('Total'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Enter a value between 1 and 5000'), findsOneWidget);
-    });
+        await tester.ensureVisible(find.widgetWithText(TextFormField, '248'));
+        await tester.enterText(find.widgetWithText(TextFormField, '248'), '0');
+        await tester.tap(find.text('Save meal'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Enter a value between 1 and 5000'), findsOneWidget);
+      },
+    );
   });
 }

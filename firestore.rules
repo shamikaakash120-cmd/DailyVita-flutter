@@ -83,6 +83,8 @@ service cloud.firestore {
           && data.carbsG >= 0
           && data.fatG is number
           && data.fatG >= 0
+          && (!('quantityAmount' in data) || data.quantityAmount == null || (data.quantityAmount is number && data.quantityAmount > 0 && data.quantityAmount <= 5000))
+          && (!('quantityUnit' in data) || data.quantityUnit == null || data.quantityUnit in ['g', 'ml', 'serving'])
           && data.loggedAt is timestamp;
     }
 

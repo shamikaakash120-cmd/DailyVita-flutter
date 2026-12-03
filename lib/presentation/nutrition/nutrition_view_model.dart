@@ -7,6 +7,7 @@ import '../../core/errors/result.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
+import '../../domain/meal_nutrition_scaler.dart';
 import '../../providers/app_providers.dart';
 
 /// Holds the currently selected date for the Nutrition tab.
@@ -52,6 +53,7 @@ class NutritionDayState {
     required this.totalProteinG,
     required this.totalCarbsG,
     required this.totalFatG,
+    this.totalFoodGrams = 0.0,
   });
 
   final DateTime selectedDate;
@@ -65,6 +67,7 @@ class NutritionDayState {
   final double totalProteinG;
   final double totalCarbsG;
   final double totalFatG;
+  final double totalFoodGrams;
 
   bool isNextDayEnabled({DateTime? now}) {
     final today = AppDateUtils.startOfDay(now ?? DateTime.now());
@@ -95,6 +98,7 @@ class NutritionViewModel {
     var totalProteinG = 0.0;
     var totalCarbsG = 0.0;
     var totalFatG = 0.0;
+    var totalFoodGrams = 0.0;
 
     final grouped = <MealType, List<Meal>>{};
     for (final meal in meals) {
@@ -102,6 +106,11 @@ class NutritionViewModel {
       totalProteinG += meal.proteinG;
       totalCarbsG += meal.carbsG;
       totalFatG += meal.fatG;
+      if (meal.quantityAmount != null &&
+          (meal.quantityUnit == null ||
+              meal.quantityUnit == MealQuantityUnit.g)) {
+        totalFoodGrams += meal.quantityAmount!;
+      }
       grouped.putIfAbsent(meal.mealType, () => []).add(meal);
     }
 
@@ -124,6 +133,7 @@ class NutritionViewModel {
       totalProteinG: totalProteinG,
       totalCarbsG: totalCarbsG,
       totalFatG: totalFatG,
+      totalFoodGrams: totalFoodGrams,
     );
   }
 }

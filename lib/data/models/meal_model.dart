@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../domain/entities/sync_metadata.dart';
+import '../../domain/meal_nutrition_scaler.dart';
 import '../local/app_database.dart';
 import '../local/tables.dart';
 import 'firestore_mapper_utils.dart';
@@ -16,6 +17,8 @@ class MealModel {
     this.proteinG = 0.0,
     this.carbsG = 0.0,
     this.fatG = 0.0,
+    this.quantityAmount,
+    this.quantityUnit,
     this.notes,
     required this.loggedAt,
     required this.createdAt,
@@ -32,6 +35,8 @@ class MealModel {
   final double proteinG;
   final double carbsG;
   final double fatG;
+  final double? quantityAmount;
+  final MealQuantityUnit? quantityUnit;
   final String? notes;
   final DateTime loggedAt;
   final DateTime createdAt;
@@ -49,6 +54,10 @@ class MealModel {
       proteinG: row.proteinG,
       carbsG: row.carbsG,
       fatG: row.fatG,
+      quantityAmount: row.quantityAmount,
+      quantityUnit: row.quantityAmount != null
+          ? (row.quantityUnit ?? MealQuantityUnit.g)
+          : row.quantityUnit,
       notes: row.notes,
       loggedAt: row.loggedAt,
       createdAt: row.createdAt,
@@ -59,6 +68,20 @@ class MealModel {
   }
 
   factory MealModel.fromMap(Map<String, dynamic> map) {
+    final parsedAmount =
+        FirestoreMapperUtils.parseNullableDouble(map['quantityAmount']);
+    final rawUnit = FirestoreMapperUtils.parseNullableString(map['quantityUnit']);
+    MealQuantityUnit? parsedUnit;
+    if (rawUnit != null) {
+      parsedUnit = FirestoreMapperUtils.parseEnum(
+        rawUnit,
+        MealQuantityUnit.values,
+        MealQuantityUnit.g,
+      );
+    } else if (parsedAmount != null) {
+      parsedUnit = MealQuantityUnit.g;
+    }
+
     return MealModel(
       id: FirestoreMapperUtils.parseString(map['id']),
       userId: FirestoreMapperUtils.parseString(map['userId']),
@@ -72,6 +95,8 @@ class MealModel {
       proteinG: FirestoreMapperUtils.parseDouble(map['proteinG']),
       carbsG: FirestoreMapperUtils.parseDouble(map['carbsG']),
       fatG: FirestoreMapperUtils.parseDouble(map['fatG']),
+      quantityAmount: parsedAmount,
+      quantityUnit: parsedUnit,
       notes: FirestoreMapperUtils.parseNullableString(map['notes']),
       loggedAt: FirestoreMapperUtils.parseTimestamp(map['loggedAt']),
       createdAt: FirestoreMapperUtils.parseTimestamp(map['createdAt']),
@@ -91,6 +116,10 @@ class MealModel {
       'proteinG': proteinG,
       'carbsG': carbsG,
       'fatG': fatG,
+      'quantityAmount': quantityAmount,
+      'quantityUnit': quantityAmount != null
+          ? (quantityUnit ?? MealQuantityUnit.g).name
+          : quantityUnit?.name,
       'notes': notes,
       'loggedAt': FirestoreMapperUtils.toTimestamp(loggedAt),
       'createdAt': FirestoreMapperUtils.toTimestamp(createdAt),
@@ -109,6 +138,12 @@ class MealModel {
       proteinG: Value(proteinG),
       carbsG: Value(carbsG),
       fatG: Value(fatG),
+      quantityAmount: FirestoreMapperUtils.nullableValue(quantityAmount),
+      quantityUnit: FirestoreMapperUtils.nullableValue(
+        quantityAmount != null
+            ? (quantityUnit ?? MealQuantityUnit.g)
+            : quantityUnit,
+      ),
       notes: FirestoreMapperUtils.nullableValue(notes),
       loggedAt: loggedAt,
       createdAt: createdAt,

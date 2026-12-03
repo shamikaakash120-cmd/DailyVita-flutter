@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/date_utils.dart';
+import '../../core/utils/units_formatter.dart';
 import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_card.dart';
 import '../../core/widgets/vita_empty_state.dart';
@@ -11,6 +12,8 @@ import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_loader.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
+import '../../domain/meal_nutrition_scaler.dart';
+import '../../providers/app_providers.dart';
 import 'nutrition_view_model.dart';
 
 /// Nutrition tab displaying daily calorie/macro summary and grouped meal logs.
@@ -76,6 +79,7 @@ class NutritionScreen extends ConsumerWidget {
     final colors = theme.colorScheme;
     final selectedDate = ref.watch(selectedNutritionDateProvider);
     final dayAsync = ref.watch(nutritionDayProvider);
+    final weightUnit = ref.watch(unitsProvider).weightUnit;
 
     return Scaffold(
       appBar: const DailyVitaAppBar(title: 'Nutrition'),
@@ -124,7 +128,10 @@ class NutritionScreen extends ConsumerWidget {
                     96,
                   ),
                   children: [
-                    _DailyNutritionSummaryCard(state: state),
+                    _DailyNutritionSummaryCard(
+                      state: state,
+                      weightUnit: weightUnit,
+                    ),
                     const SizedBox(height: 16),
                     if (state.meals.isEmpty)
                       VitaEmptyState(
@@ -144,6 +151,7 @@ class NutritionScreen extends ConsumerWidget {
                           _MealTypeSection(
                             type: type,
                             meals: state.groupedMeals[type]!,
+                            weightUnit: weightUnit,
                             onTapMeal: (meal) =>
                                 context.push('/meals/${meal.id}/edit'),
                             onDeleteMeal: (meal) =>
@@ -239,9 +247,13 @@ class _DateSelectorBar extends StatelessWidget {
 }
 
 class _DailyNutritionSummaryCard extends StatelessWidget {
-  const _DailyNutritionSummaryCard({required this.state});
+  const _DailyNutritionSummaryCard({
+    required this.state,
+    required this.weightUnit,
+  });
 
   final NutritionDayState state;
+  final WeightUnit weightUnit;
 
   @override
   Widget build(BuildContext context) {
@@ -298,6 +310,15 @@ class _DailyNutritionSummaryCard extends StatelessWidget {
               _MacroTotal(label: 'Fat', grams: state.totalFatG),
             ],
           ),
+          if (state.totalFoodGrams > 0) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Total food today: ${UnitsFormatter.formatFoodGrams(state.totalFoodGrams, weightUnit)}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -343,14 +364,26 @@ class _MealTypeSection extends StatelessWidget {
   const _MealTypeSection({
     required this.type,
     required this.meals,
+    required this.weightUnit,
     required this.onTapMeal,
     required this.onDeleteMeal,
   });
 
   final MealType type;
   final List<Meal> meals;
+  final WeightUnit weightUnit;
   final ValueChanged<Meal> onTapMeal;
   final ValueChanged<Meal> onDeleteMeal;
+
+  String _formatMealTitle(Meal meal) {
+    final amount = meal.quantityAmount;
+    if (amount == null) return meal.name;
+    final unit = meal.quantityUnit ?? MealQuantityUnit.g;
+    final formattedAmount = unit == MealQuantityUnit.g
+        ? UnitsFormatter.formatFoodGrams(amount, weightUnit)
+        : unit.formatAmount(amount);
+    return '${meal.name}, $formattedAmount';
+  }
 
   String get _sectionTitle => switch (type) {
         MealType.breakfast => 'Breakfast',
@@ -384,6 +417,7 @@ class _MealTypeSection extends StatelessWidget {
             ),
           ),
           ...meals.map((meal) {
+            final titleText = _formatMealTitle(meal);
             final macroLine =
                 'P ${_formatNum(meal.proteinG)} g, C ${_formatNum(meal.carbsG)} g, F ${_formatNum(meal.fatG)} g • ${AppDateUtils.formatTime(meal.loggedAt)}';
             return Padding(
@@ -404,7 +438,7 @@ class _MealTypeSection extends StatelessWidget {
                 onDismissed: (_) => onDeleteMeal(meal),
                 child: VitaCard(
                   onTap: () => onTapMeal(meal),
-                  semanticLabel: '${meal.name}, ${meal.calories} kcal, $macroLine',
+                  semanticLabel: '$titleText, ${meal.calories} kcal, $macroLine',
                   child: Row(
                     children: [
                       Expanded(
@@ -412,7 +446,7 @@ class _MealTypeSection extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              meal.name,
+                              titleText,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),

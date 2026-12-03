@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/sync_metadata.dart';
 import '../../domain/exercise_type.dart';
+import '../../domain/meal_nutrition_scaler.dart';
 import 'daos/habits_dao.dart';
 import 'daos/meals_dao.dart';
 import 'daos/mood_entries_dao.dart';
@@ -45,7 +46,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -65,6 +66,10 @@ class AppDatabase extends _$AppDatabase {
               "UPDATE workout_exercises SET exercise_type = 'strength' "
               "WHERE exercise_type IS NULL OR exercise_type = ''",
             );
+          }
+          if (from < 3) {
+            await m.addColumn(meals, meals.quantityAmount);
+            await m.addColumn(meals, meals.quantityUnit);
           }
         },
       );

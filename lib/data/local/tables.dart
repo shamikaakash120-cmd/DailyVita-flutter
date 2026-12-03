@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/entities/sync_metadata.dart';
 import '../../domain/exercise_type.dart';
+import '../../domain/meal_nutrition_scaler.dart';
 
 /// Supported workout categories.
 enum WorkoutType {
@@ -65,6 +66,8 @@ class Meals extends Table with SyncColumns {
   RealColumn get proteinG => real().withDefault(const Constant(0))();
   RealColumn get carbsG => real().withDefault(const Constant(0))();
   RealColumn get fatG => real().withDefault(const Constant(0))();
+  RealColumn get quantityAmount => real().nullable()();
+  TextColumn get quantityUnit => textEnum<MealQuantityUnit>().nullable()();
   TextColumn get notes => text().nullable()();
   DateTimeColumn get loggedAt => dateTime()();
 }

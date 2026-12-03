@@ -9,10 +9,12 @@ class VitaTextField extends StatefulWidget {
     this.controller,
     this.focusNode,
     this.hintText,
+    this.helperText,
     this.errorText,
     this.validator,
     this.keyboardType,
     this.textInputAction,
+    this.textCapitalization = TextCapitalization.none,
     this.autofillHints,
     this.prefixIcon,
     this.isPassword = false,
@@ -28,10 +30,12 @@ class VitaTextField extends StatefulWidget {
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final String? hintText;
+  final String? helperText;
   final String? errorText;
   final String? Function(String?)? validator;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final TextCapitalization textCapitalization;
   final Iterable<String>? autofillHints;
   final IconData? prefixIcon;
   final bool isPassword;
@@ -81,6 +85,7 @@ class _VitaTextFieldState extends State<VitaTextField> {
             validator: widget.validator,
             keyboardType: widget.keyboardType,
             textInputAction: widget.textInputAction,
+            textCapitalization: widget.textCapitalization,
             autofillHints: widget.autofillHints,
             obscureText: widget.isPassword ? _obscureText : false,
             enabled: widget.enabled,
@@ -90,6 +95,7 @@ class _VitaTextFieldState extends State<VitaTextField> {
             onFieldSubmitted: widget.onFieldSubmitted,
             decoration: InputDecoration(
               hintText: widget.hintText,
+              helperText: widget.helperText,
               errorText: widget.errorText,
               prefixIcon:
                   widget.prefixIcon != null ? Icon(widget.prefixIcon) : null,
