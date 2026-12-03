@@ -21,6 +21,7 @@ import '../data/remote/firestore_water_log_source.dart';
 import '../data/remote/firestore_workout_exercise_source.dart';
 import '../data/remote/firestore_workout_source.dart';
 import '../data/repositories/auth_repository.dart';
+import '../data/repositories/badge_repository.dart';
 import '../data/repositories/goals_repository.dart';
 import '../data/repositories/habit_repository.dart';
 import '../data/repositories/hydration_repository.dart';
@@ -29,6 +30,7 @@ import '../data/repositories/mood_repository.dart';
 import '../data/repositories/sleep_repository.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/sync/sync_service.dart';
+import '../domain/services/badge_service.dart';
 import '../domain/services/wellness_score_service.dart';
 
 /// Injected at startup in `main.dart`; nullable fallback keeps unit/widget tests
@@ -214,6 +216,16 @@ final Provider<GoalsRepository> goalsRepositoryProvider =
     ref.watch(userGoalsDaoProvider),
     onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
   );
+});
+
+final Provider<BadgeRepository> badgeRepositoryProvider =
+    Provider<BadgeRepository>((ref) {
+  return BadgeRepository(ref.watch(sharedPreferencesProvider));
+});
+
+final Provider<BadgeService> badgeServiceProvider =
+    Provider<BadgeService>((ref) {
+  return const BadgeService();
 });
 
 final Provider<AuthRepository> authRepositoryProvider =

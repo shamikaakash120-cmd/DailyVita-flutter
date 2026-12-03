@@ -5,6 +5,7 @@ import 'package:daily_vita/domain/services/wellness_score_service.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
 import 'package:daily_vita/presentation/habits/habits_view_model.dart';
 import 'package:daily_vita/presentation/nutrition/nutrition_view_model.dart';
+import 'package:daily_vita/presentation/progress/progress_view_model.dart';
 import 'package:daily_vita/presentation/workouts/workout_list_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
 import 'package:daily_vita/providers/wellness_providers.dart';
@@ -74,6 +75,22 @@ void main() {
               workouts: const [],
               meals: const [],
               completions: const [],
+              now: DateTime(2026, 12, 2),
+            ),
+          ),
+        ),
+        progressStateProvider.overrideWith(
+          (_) => Stream.value(
+            ProgressViewModel.buildState(
+              range: ProgressRange.week,
+              metric: ProgressMetric.calories,
+              meals: const [],
+              waterLogs: const [],
+              sleepLogs: const [],
+              workouts: const [],
+              exercises: const [],
+              moods: const [],
+              goals: null,
               now: DateTime(2026, 12, 2),
             ),
           ),

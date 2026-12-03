@@ -1,51 +1,264 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../core/constants/app_constants.dart';
 import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_card.dart';
+import '../../core/widgets/vita_chip.dart';
+import '../../core/widgets/vita_empty_state.dart';
+import '../../core/widgets/vita_error_view.dart';
+import '../../domain/services/badge_service.dart';
+import '../dashboard/widgets/dashboard_skeleton.dart';
+import '../dashboard/widgets/staggered_reveal.dart';
+import 'progress_view_model.dart';
+import 'widgets/badges_card.dart';
+import 'widgets/metric_trend_chart.dart';
+import 'widgets/wellness_score_chart.dart';
 
-/// Progress tab for trends, personal bests, and earned badges.
-class ProgressScreen extends StatelessWidget {
+/// Progress tab for wellness trends, personal bests, and achievement badges.
+class ProgressScreen extends ConsumerStatefulWidget {
   const ProgressScreen({super.key});
+
+  @override
+  ConsumerState<ProgressScreen> createState() => _ProgressScreenState();
+}
+
+class _ProgressScreenState extends ConsumerState<ProgressScreen> {
+  final Set<String> _handledUnlockIds = <String>{};
+  bool _showingDialog = false;
+
+  Future<void> _announceNewBadges(List<BadgeProgress> newBadges) async {
+    if (_showingDialog) return;
+    final pending = newBadges
+        .where((b) => !_handledUnlockIds.contains(b.id))
+        .toList();
+    if (pending.isEmpty) return;
+
+    _showingDialog = true;
+    for (final badge in pending) {
+      _handledUnlockIds.add(badge.id);
+    }
+
+    try {
+      await ref
+          .read(progressActionsProvider)
+          .markBadgesAnnounced(pending.map((b) => b.id).toList());
+      for (final badge in pending) {
+        if (!mounted) break;
+        await showBadgeUnlockDialog(context, badge);
+      }
+    } finally {
+      _showingDialog = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final progressAsync = ref.watch(progressStateProvider);
+
+    ref.listen<AsyncValue<ProgressState>>(progressStateProvider, (_, next) {
+      final data = next.value;
+      if (data != null && data.newlyUnlockedBadges.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _announceNewBadges(data.newlyUnlockedBadges);
+        });
+      }
+    });
+
+    // Also handle initial data emission if already loaded on first build.
+    final initialData = progressAsync.value;
+    if (initialData != null && initialData.newlyUnlockedBadges.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _announceNewBadges(initialData.newlyUnlockedBadges);
+      });
+    }
+
+    return Scaffold(
+      appBar: const DailyVitaAppBar(title: 'Progress'),
+      body: progressAsync.when(
+        loading: () => const DashboardSkeleton(),
+        error: (error, _) => VitaErrorView(
+          message: error.toString(),
+          onRetry: () => ref.invalidate(progressStateProvider),
+        ),
+        data: (state) {
+          if (!state.hasAnyData) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: VitaEmptyState(
+                  icon: Icons.insights_outlined,
+                  title: 'No progress data yet',
+                  message: 'Log your meals, water, sleep, or workouts to see trends and earn badges.',
+                  actionLabel: 'Go to Dashboard',
+                  onAction: () => context.go('/home'),
+                ),
+              ),
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: () => ref.read(progressActionsProvider).syncNow(),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: ProgressRange.values.map((r) {
+                    return VitaChip(
+                      label: r.label,
+                      selected: state.range == r,
+                      onSelected: (_) =>
+                          ref.read(progressRangeProvider.notifier).setRange(r),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                StaggeredReveal(
+                  index: 0,
+                  child: WellnessScoreChartCard(
+                    points: state.points,
+                    range: state.range,
+                    averageScore: state.averageScore,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                StaggeredReveal(
+                  index: 1,
+                  child: MetricTrendChartCard(
+                    points: state.points,
+                    range: state.range,
+                    metric: state.metric,
+                    calorieGoal: state.calorieGoal,
+                    onMetricChanged: (m) =>
+                        ref.read(progressMetricProvider.notifier).setMetric(m),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                StaggeredReveal(
+                  index: 2,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Best streak',
+                          value: '${state.bestStreak}',
+                          caption: state.bestStreak == 1 ? 'day' : 'days',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Heaviest lift',
+                          value: state.heaviestLift == null
+                              ? '—'
+                              : '${_formatWeight(state.heaviestLift!.weightKg)} kg',
+                          caption:
+                              state.heaviestLift?.exerciseName ??
+                              'No lifts logged',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                StaggeredReveal(
+                  index: 3,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Workouts this period',
+                          value: '${state.workoutsInPeriod}',
+                          caption: state.range == ProgressRange.week
+                              ? 'last 7 days'
+                              : 'last 30 days',
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Average score',
+                          value: '${state.averageScore}',
+                          caption: 'of 100',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                StaggeredReveal(
+                  index: 4,
+                  child: BadgesCard(badges: state.badges),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  static String _formatWeight(double kg) {
+    return kg == kg.roundToDouble()
+        ? kg.toStringAsFixed(0)
+        : kg.toStringAsFixed(1);
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({
+    required this.label,
+    required this.value,
+    required this.caption,
+  });
+
+  final String label;
+  final String value;
+  final String caption;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    return Scaffold(
-      appBar: const DailyVitaAppBar(title: 'Progress'),
-      body: Padding(
-        padding: const EdgeInsets.all(AppConstants.pagePadding),
-        child: VitaCard(
-          child: Row(
-            children: [
-              Icon(Icons.insights, color: colors.primary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Trends & Milestones',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Charts, personal bests, and consistency badges live here.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    return VitaCard(
+      semanticLabel: '$label: $value $caption',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-        ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            caption,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }
