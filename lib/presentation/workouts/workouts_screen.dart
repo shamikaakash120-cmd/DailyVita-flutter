@@ -283,13 +283,32 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Text(
-                              item.relativeDate(),
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colors.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            const SizedBox(width: 8),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  item.relativeDate(),
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Start workout',
+                                  constraints: const BoxConstraints(
+                                    minWidth: AppConstants.minTouchTarget,
+                                    minHeight: AppConstants.minTouchTarget,
+                                  ),
+                                  onPressed: () => context.push(
+                                    '/workouts/${item.workout.id}/session',
+                                  ),
+                                  icon: Icon(
+                                    Icons.play_arrow_outlined,
+                                    color: colors.primary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

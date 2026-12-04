@@ -506,8 +506,9 @@ class _TodayWorkoutCard extends StatelessWidget {
             label: 'Start workout',
             icon: Icons.fitness_center,
             onPressed: () {
-              if (todayWorkout != null) {
-                context.push('/workouts/${todayWorkout.id}/edit');
+              final target = todayWorkout ?? state.latestWorkout;
+              if (target != null) {
+                context.push('/workouts/${target.id}/session');
               } else {
                 context.push('/workouts/new');
               }

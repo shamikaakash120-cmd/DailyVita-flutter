@@ -10,6 +10,7 @@ import '../models/body_metric_model.dart';
 import '../models/habit_completion_model.dart';
 import '../models/meal_model.dart';
 import '../models/mood_entry_model.dart';
+import '../models/set_log_model.dart';
 import '../models/sleep_log_model.dart';
 import '../models/user_goal_model.dart';
 import '../models/water_log_model.dart';
@@ -20,6 +21,7 @@ import '../remote/firestore_goals_source.dart';
 import '../remote/firestore_habit_completion_source.dart';
 import '../remote/firestore_meal_source.dart';
 import '../remote/firestore_mood_entry_source.dart';
+import '../remote/firestore_set_log_source.dart';
 import '../remote/firestore_sleep_log_source.dart';
 import '../remote/firestore_water_log_source.dart';
 import '../remote/firestore_workout_exercise_source.dart';
@@ -81,6 +83,7 @@ class SyncService {
     required this._habitSource,
     required this._goalsSource,
     this.bodyMetricSource,
+    this.setLogSource,
     required this._currentUserId,
     this._prefs,
     Connectivity? connectivity,
@@ -102,6 +105,7 @@ class SyncService {
   final FirestoreHabitCompletionSource _habitSource;
   final FirestoreGoalsSource _goalsSource;
   final FirestoreBodyMetricSource? bodyMetricSource;
+  final FirestoreSetLogSource? setLogSource;
   final String? Function() _currentUserId;
   final SharedPreferences? _prefs;
   final Connectivity _connectivity;
@@ -169,6 +173,7 @@ class SyncService {
       _db.habitsDao.getUnsynced(userId).then((r) => r.length),
       _db.userGoalsDao.getUnsynced(userId).then((r) => r.length),
       _db.bodyMetricsDao.getUnsynced(userId).then((r) => r.length),
+      _db.setLogsDao.getUnsynced(userId).then((r) => r.length),
     ]);
 
     final total = counts.fold<int>(0, (sum, c) => sum + c);
@@ -308,6 +313,16 @@ class SyncService {
         upsertRemote: bodyMetricSource!.upsert,
         markSynced: _db.bodyMetricsDao.markSynced,
         markFailed: _db.bodyMetricsDao.markFailed,
+      );
+    }
+    if (setLogSource != null) {
+      await _pushTable<SetLog>(
+        fetchUnsynced: () => _db.setLogsDao.getUnsynced(userId),
+        idOf: (row) => row.id,
+        toMap: (row) => SetLogModel.fromDrift(row).toMap(),
+        upsertRemote: setLogSource!.upsert,
+        markSynced: _db.setLogsDao.markSynced,
+        markFailed: _db.setLogsDao.markFailed,
       );
     }
   }
@@ -464,6 +479,18 @@ class SyncService {
         getLocalById: _db.bodyMetricsDao.getById,
         localUpdatedAt: (row) => row.updatedAt,
         upsertLocal: _db.bodyMetricsDao.upsertBodyMetric,
+      );
+    }
+    if (setLogSource != null) {
+      await _pullCollection<SetLog, SetLogsCompanion>(
+        fetchChanged: () => setLogSource!.fetchChangedSince(userId, since),
+        fromMap: (map) => SetLogModel.fromMap(map),
+        idOf: (m) => m.id,
+        updatedAtOf: (m) => m.updatedAt,
+        toCompanion: (m) => (m as SetLogModel).toDrift(),
+        getLocalById: _db.setLogsDao.getById,
+        localUpdatedAt: (row) => row.updatedAt,
+        upsertLocal: _db.setLogsDao.upsertSetLog,
       );
     }
   }

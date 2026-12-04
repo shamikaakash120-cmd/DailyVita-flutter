@@ -116,3 +116,16 @@ class BodyMetrics extends Table with SyncColumns {
   RealColumn get weightKg => real()();
   DateTimeColumn get loggedAt => dateTime()();
 }
+
+class SetLogs extends Table with SyncColumns {
+  TextColumn get workoutId => text()();
+  TextColumn get exerciseId => text()();
+  IntColumn get setIndex => integer()();
+  IntColumn get reps => integer().nullable()();
+  RealColumn get weightKg => real().nullable()();
+  IntColumn get durationSec => integer().nullable()();
+  RealColumn get distanceKm => real().nullable()();
+  BoolColumn get isPersonalBest =>
+      boolean().withDefault(const Constant(false))();
+  DateTimeColumn get completedAt => dateTime()();
+}

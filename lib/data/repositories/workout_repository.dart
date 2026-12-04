@@ -1,10 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/errors/app_exception.dart';
 import '../../core/errors/result.dart';
 import '../../domain/entities/sync_metadata.dart';
 import '../../domain/exercise_type.dart';
+import '../../domain/workout_session_calculator.dart';
 import '../local/app_database.dart';
+import '../local/daos/set_logs_dao.dart';
 import '../local/daos/workout_dao.dart';
 import '../local/tables.dart';
 import 'repository_helpers.dart';
@@ -13,11 +16,13 @@ import 'repository_helpers.dart';
 class WorkoutRepository {
   WorkoutRepository(
     this._workoutDao, {
+    this.setLogsDao,
     Uuid? uuid,
     this._onSyncRequested,
   }) : _uuid = uuid ?? const Uuid();
 
   final WorkoutDao _workoutDao;
+  final SetLogsDao? setLogsDao;
   final Uuid _uuid;
   final Future<void> Function()? _onSyncRequested;
 
@@ -281,6 +286,140 @@ class WorkoutRepository {
       errorMessage: 'Unable to delete exercise locally.',
     );
   }
+
+  /// Returns historical last-session sets and all-time PR benchmarks keyed by
+  /// normalized (lowercased, trimmed) exercise name.
+  Future<Map<String, ({List<SetLog> lastSets, ExerciseBest best})>>
+      getExerciseHistory(String userId) async {
+    final dao = setLogsDao;
+    if (dao == null) return const {};
+    final rows = await dao.getAllWithExerciseName(userId);
+    if (rows.isEmpty) return const {};
+
+    final byName = <String, List<SetLog>>{};
+    for (final row in rows) {
+      final key = row.exerciseName.trim().toLowerCase();
+      byName.putIfAbsent(key, () => []).add(row.log);
+    }
+
+    final result = <String, ({List<SetLog> lastSets, ExerciseBest best})>{};
+    for (final entry in byName.entries) {
+      final logs = entry.value;
+      // Rows are ordered desc by completedAt, asc by setIndex.
+      final latestWorkoutId = logs.first.workoutId;
+      final lastSets = logs
+          .where((l) => l.workoutId == latestWorkoutId)
+          .toList()
+        ..sort((a, b) => a.setIndex.compareTo(b.setIndex));
+
+      var best = const ExerciseBest();
+      for (final log in logs) {
+        final w = log.weightKg ?? 0.0;
+        final r = log.reps ?? 0;
+        final d = log.distanceKm ?? 0.0;
+        final sec = log.durationSec ?? 0;
+        final oneRm = WorkoutSessionCalculator.epley1RM(w, r);
+        final pace = (d > 0 && sec > 0) ? sec / d : null;
+        final nextPace = (pace != null &&
+                (best.bestPaceSecPerKm == null || pace < best.bestPaceSecPerKm!))
+            ? pace
+            : best.bestPaceSecPerKm;
+        best = best.copyWith(
+          maxWeightKg: w > best.maxWeightKg ? w : best.maxWeightKg,
+          max1RM: oneRm > best.max1RM ? oneRm : best.max1RM,
+          maxReps: r > best.maxReps ? r : best.maxReps,
+          maxDistanceKm: d > best.maxDistanceKm ? d : best.maxDistanceKm,
+          bestPaceSecPerKm: nextPace,
+        );
+      }
+
+      result[entry.key] = (lastSets: lastSets, best: best);
+    }
+    return result;
+  }
+
+  /// Atomically saves a completed workout session (updating the workout's
+  /// `performedAt` & `durationMin` and inserting all completed [SetLog]s)
+  /// inside ONE SQLite transaction.
+  Future<Result<void>> saveWorkoutSession({
+    required Workout workout,
+    required DateTime performedAt,
+    required int durationMin,
+    required List<SessionSetInput> completedSets,
+  }) async {
+    if (completedSets.isEmpty) {
+      return const Failure(
+        ValidationException('Complete at least one set before saving.'),
+      );
+    }
+
+    final now = DateTime.now();
+    final safeDuration = durationMin.clamp(1, 1440);
+    final entries = completedSets
+        .map(
+          (s) => SetLogsCompanion.insert(
+            id: _uuid.v4(),
+            userId: workout.userId,
+            workoutId: workout.id,
+            exerciseId: s.exerciseId,
+            setIndex: s.setIndex,
+            reps: Value(s.reps),
+            weightKg: Value(s.weightKg),
+            durationSec: Value(s.durationSec),
+            distanceKm: Value(s.distanceKm),
+            isPersonalBest: Value(s.isPersonalBest),
+            completedAt: s.completedAt,
+            createdAt: now,
+            updatedAt: now,
+            syncStatus: const Value(SyncStatus.pending),
+          ),
+        )
+        .toList(growable: false);
+
+    return guardLocalWrite(
+      write: () => _workoutDao.saveWorkoutSession(
+        workoutUpdate: WorkoutsCompanion(
+          id: Value(workout.id),
+          userId: Value(workout.userId),
+          name: Value(workout.name),
+          type: Value(workout.type),
+          durationMin: Value(safeDuration),
+          notes: Value(workout.notes),
+          performedAt: Value(performedAt),
+          createdAt: Value(workout.createdAt),
+          updatedAt: Value(now),
+          isDeleted: Value(workout.isDeleted),
+          syncStatus: const Value(SyncStatus.pending),
+        ),
+        setLogEntries: entries,
+      ),
+      onSyncTrigger: _onSyncRequested,
+      errorMessage: 'Unable to save workout session locally.',
+    );
+  }
+}
+
+/// Input payload for a single completed set in [WorkoutRepository.saveWorkoutSession].
+class SessionSetInput {
+  const SessionSetInput({
+    required this.exerciseId,
+    required this.setIndex,
+    this.reps,
+    this.weightKg,
+    this.durationSec,
+    this.distanceKm,
+    this.isPersonalBest = false,
+    required this.completedAt,
+  });
+
+  final String exerciseId;
+  final int setIndex;
+  final int? reps;
+  final double? weightKg;
+  final int? durationSec;
+  final double? distanceKm;
+  final bool isPersonalBest;
+  final DateTime completedAt;
 }
 
 /// Input payload for saving an exercise inside [WorkoutRepository.saveWorkoutWithExercises].

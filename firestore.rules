@@ -151,6 +151,22 @@ service cloud.firestore {
           && data.loggedAt is timestamp;
     }
 
+    function isValidSetLog(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.workoutId is string
+          && data.workoutId.size() > 0
+          && data.exerciseId is string
+          && data.exerciseId.size() > 0
+          && data.setIndex is int
+          && data.setIndex >= 0
+          && (!('reps' in data) || data.reps == null || (data.reps is int && data.reps >= 0 && data.reps <= 500))
+          && (!('weightKg' in data) || data.weightKg == null || (data.weightKg is number && data.weightKg >= 0 && data.weightKg <= 500))
+          && (!('durationSec' in data) || data.durationSec == null || (data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 86400))
+          && (!('distanceKm' in data) || data.distanceKm == null || (data.distanceKm is number && data.distanceKm >= 0 && data.distanceKm <= 500))
+          && data.isPersonalBest is bool
+          && data.completedAt is timestamp;
+    }
+
     match /users/{uid} {
       allow read, write: if isOwner(uid);
 
@@ -205,6 +221,12 @@ service cloud.firestore {
       match /bodyMetrics/{docId} {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid) && isValidBodyMetric(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /setLogs/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidSetLog(request.resource.data, uid);
         allow delete: if false;
       }
     }

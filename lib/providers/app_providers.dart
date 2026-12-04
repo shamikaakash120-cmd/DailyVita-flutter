@@ -11,6 +11,7 @@ import '../data/local/daos/body_metrics_dao.dart';
 import '../data/local/daos/habits_dao.dart';
 import '../data/local/daos/meals_dao.dart';
 import '../data/local/daos/mood_entries_dao.dart';
+import '../data/local/daos/set_logs_dao.dart';
 import '../data/local/daos/sleep_logs_dao.dart';
 import '../data/local/daos/user_goals_dao.dart';
 import '../data/local/daos/water_logs_dao.dart';
@@ -20,6 +21,7 @@ import '../data/remote/firestore_goals_source.dart';
 import '../data/remote/firestore_habit_completion_source.dart';
 import '../data/remote/firestore_meal_source.dart';
 import '../data/remote/firestore_mood_entry_source.dart';
+import '../data/remote/firestore_set_log_source.dart';
 import '../data/remote/firestore_sleep_log_source.dart';
 import '../data/remote/firestore_water_log_source.dart';
 import '../data/remote/firestore_workout_exercise_source.dart';
@@ -75,6 +77,9 @@ final userGoalsDaoProvider = Provider<UserGoalsDao>(
 );
 final bodyMetricsDaoProvider = Provider<BodyMetricsDao>(
   (ref) => ref.watch(appDatabaseProvider).bodyMetricsDao,
+);
+final setLogsDaoProvider = Provider<SetLogsDao>(
+  (ref) => ref.watch(appDatabaseProvider).setLogsDao,
 );
 
 // ---------------------------------------------------------------------------
@@ -137,6 +142,9 @@ final firestoreGoalsSourceProvider = Provider<FirestoreGoalsSource>(
 final firestoreBodyMetricSourceProvider = Provider<FirestoreBodyMetricSource>(
   (ref) => FirestoreBodyMetricSource(ref.watch(firestoreProvider)),
 );
+final firestoreSetLogSourceProvider = Provider<FirestoreSetLogSource>(
+  (ref) => FirestoreSetLogSource(ref.watch(firestoreProvider)),
+);
 
 // ---------------------------------------------------------------------------
 // SyncState & SyncService
@@ -165,6 +173,7 @@ final Provider<SyncService> syncServiceProvider = Provider<SyncService>((ref) {
     habitSource: ref.watch(firestoreHabitCompletionSourceProvider),
     goalsSource: ref.watch(firestoreGoalsSourceProvider),
     bodyMetricSource: ref.watch(firestoreBodyMetricSourceProvider),
+    setLogSource: ref.watch(firestoreSetLogSourceProvider),
     currentUserId: () => ref.read(currentUserIdProvider),
     prefs: ref.watch(sharedPreferencesProvider),
     onStateChanged: (next) {
@@ -183,6 +192,7 @@ final Provider<SyncService> syncServiceProvider = Provider<SyncService>((ref) {
 final workoutRepositoryProvider = Provider<WorkoutRepository>((ref) {
   return WorkoutRepository(
     ref.watch(workoutDaoProvider),
+    setLogsDao: ref.watch(setLogsDaoProvider),
     onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
   );
 });

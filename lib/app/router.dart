@@ -18,6 +18,7 @@ import '../presentation/shell/auth_splash_screen.dart';
 import '../presentation/shell/main_shell.dart';
 import '../presentation/shell/not_found_screen.dart';
 import '../presentation/workouts/workout_form_screen.dart';
+import '../presentation/workouts/workout_session_screen.dart';
 import '../presentation/workouts/workouts_screen.dart';
 import '../providers/app_providers.dart';
 
@@ -197,6 +198,16 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideUpPage(
           state: state,
           child: const ComponentGalleryScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/workouts/:id/session',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: WorkoutSessionScreen(
+            workoutId: state.pathParameters['id']!,
+          ),
         ),
       ),
       StatefulShellRoute.indexedStack(

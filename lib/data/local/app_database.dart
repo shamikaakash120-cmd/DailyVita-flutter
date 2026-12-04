@@ -14,6 +14,7 @@ import 'daos/body_metrics_dao.dart';
 import 'daos/habits_dao.dart';
 import 'daos/meals_dao.dart';
 import 'daos/mood_entries_dao.dart';
+import 'daos/set_logs_dao.dart';
 import 'daos/sleep_logs_dao.dart';
 import 'daos/user_goals_dao.dart';
 import 'daos/water_logs_dao.dart';
@@ -34,6 +35,7 @@ part 'app_database.g.dart';
     HabitCompletions,
     UserGoals,
     BodyMetrics,
+    SetLogs,
   ],
   daos: [
     WorkoutDao,
@@ -44,13 +46,14 @@ part 'app_database.g.dart';
     HabitsDao,
     UserGoalsDao,
     BodyMetricsDao,
+    SetLogsDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -83,6 +86,9 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(userGoals, userGoals.goalType);
         await m.addColumn(userGoals, userGoals.onboardingDone);
         await m.createTable(bodyMetrics);
+      }
+      if (from < 5) {
+        await m.createTable(setLogs);
       }
     },
   );

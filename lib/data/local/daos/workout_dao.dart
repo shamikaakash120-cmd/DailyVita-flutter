@@ -218,4 +218,18 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
       const WorkoutExercisesCompanion(syncStatus: Value(SyncStatus.failed)),
     );
   }
+
+  /// Atomically updates the workout's `performedAt` and `durationMin` and
+  /// inserts all completed [setLogEntries] in a single SQLite transaction.
+  Future<void> saveWorkoutSession({
+    required WorkoutsCompanion workoutUpdate,
+    required List<SetLogsCompanion> setLogEntries,
+  }) {
+    return transaction(() async {
+      await into(workouts).insertOnConflictUpdate(workoutUpdate);
+      for (final entry in setLogEntries) {
+        await into(attachedDatabase.setLogs).insertOnConflictUpdate(entry);
+      }
+    });
+  }
 }
