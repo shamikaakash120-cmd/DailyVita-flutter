@@ -7774,6 +7774,1814 @@ class WeeklyPlansCompanion extends UpdateCompanion<WeeklyPlan> {
   }
 }
 
+class $PlannedMealsTable extends PlannedMeals
+    with TableInfo<$PlannedMealsTable, PlannedMeal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PlannedMealsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isDeletedMeta = const VerificationMeta(
+    'isDeleted',
+  );
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+    'is_deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SyncStatus, String> syncStatus =
+      GeneratedColumn<String>(
+        'sync_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(SyncStatus.pending.name),
+      ).withConverter<SyncStatus>($PlannedMealsTable.$convertersyncStatus);
+  static const VerificationMeta _plannedDateMeta = const VerificationMeta(
+    'plannedDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> plannedDate = GeneratedColumn<DateTime>(
+    'planned_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<MealType, String> mealType =
+      GeneratedColumn<String>(
+        'meal_type',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<MealType>($PlannedMealsTable.$convertermealType);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _quantityAmountMeta = const VerificationMeta(
+    'quantityAmount',
+  );
+  @override
+  late final GeneratedColumn<double> quantityAmount = GeneratedColumn<double>(
+    'quantity_amount',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<MealQuantityUnit?, String>
+  quantityUnit =
+      GeneratedColumn<String>(
+        'quantity_unit',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      ).withConverter<MealQuantityUnit?>(
+        $PlannedMealsTable.$converterquantityUnitn,
+      );
+  static const VerificationMeta _caloriesMeta = const VerificationMeta(
+    'calories',
+  );
+  @override
+  late final GeneratedColumn<int> calories = GeneratedColumn<int>(
+    'calories',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _proteinGMeta = const VerificationMeta(
+    'proteinG',
+  );
+  @override
+  late final GeneratedColumn<double> proteinG = GeneratedColumn<double>(
+    'protein_g',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _carbsGMeta = const VerificationMeta('carbsG');
+  @override
+  late final GeneratedColumn<double> carbsG = GeneratedColumn<double>(
+    'carbs_g',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _fatGMeta = const VerificationMeta('fatG');
+  @override
+  late final GeneratedColumn<double> fatG = GeneratedColumn<double>(
+    'fat_g',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<PlannedMealStatus, String>
+  status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: Constant(PlannedMealStatus.planned.name),
+  ).withConverter<PlannedMealStatus>($PlannedMealsTable.$converterstatus);
+  static const VerificationMeta _loggedMealIdMeta = const VerificationMeta(
+    'loggedMealId',
+  );
+  @override
+  late final GeneratedColumn<String> loggedMealId = GeneratedColumn<String>(
+    'logged_meal_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    userId,
+    createdAt,
+    updatedAt,
+    isDeleted,
+    syncStatus,
+    plannedDate,
+    mealType,
+    name,
+    quantityAmount,
+    quantityUnit,
+    calories,
+    proteinG,
+    carbsG,
+    fatG,
+    status,
+    loggedMealId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'planned_meals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PlannedMeal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(
+        _isDeletedMeta,
+        isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta),
+      );
+    }
+    if (data.containsKey('planned_date')) {
+      context.handle(
+        _plannedDateMeta,
+        plannedDate.isAcceptableOrUnknown(
+          data['planned_date']!,
+          _plannedDateMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_plannedDateMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('quantity_amount')) {
+      context.handle(
+        _quantityAmountMeta,
+        quantityAmount.isAcceptableOrUnknown(
+          data['quantity_amount']!,
+          _quantityAmountMeta,
+        ),
+      );
+    }
+    if (data.containsKey('calories')) {
+      context.handle(
+        _caloriesMeta,
+        calories.isAcceptableOrUnknown(data['calories']!, _caloriesMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_caloriesMeta);
+    }
+    if (data.containsKey('protein_g')) {
+      context.handle(
+        _proteinGMeta,
+        proteinG.isAcceptableOrUnknown(data['protein_g']!, _proteinGMeta),
+      );
+    }
+    if (data.containsKey('carbs_g')) {
+      context.handle(
+        _carbsGMeta,
+        carbsG.isAcceptableOrUnknown(data['carbs_g']!, _carbsGMeta),
+      );
+    }
+    if (data.containsKey('fat_g')) {
+      context.handle(
+        _fatGMeta,
+        fatG.isAcceptableOrUnknown(data['fat_g']!, _fatGMeta),
+      );
+    }
+    if (data.containsKey('logged_meal_id')) {
+      context.handle(
+        _loggedMealIdMeta,
+        loggedMealId.isAcceptableOrUnknown(
+          data['logged_meal_id']!,
+          _loggedMealIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PlannedMeal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PlannedMeal(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      isDeleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_deleted'],
+      )!,
+      syncStatus: $PlannedMealsTable.$convertersyncStatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}sync_status'],
+        )!,
+      ),
+      plannedDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}planned_date'],
+      )!,
+      mealType: $PlannedMealsTable.$convertermealType.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}meal_type'],
+        )!,
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      quantityAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}quantity_amount'],
+      ),
+      quantityUnit: $PlannedMealsTable.$converterquantityUnitn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}quantity_unit'],
+        ),
+      ),
+      calories: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}calories'],
+      )!,
+      proteinG: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}protein_g'],
+      )!,
+      carbsG: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}carbs_g'],
+      )!,
+      fatG: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}fat_g'],
+      )!,
+      status: $PlannedMealsTable.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      loggedMealId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}logged_meal_id'],
+      ),
+    );
+  }
+
+  @override
+  $PlannedMealsTable createAlias(String alias) {
+    return $PlannedMealsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<SyncStatus, String, String> $convertersyncStatus =
+      const EnumNameConverter<SyncStatus>(SyncStatus.values);
+  static JsonTypeConverter2<MealType, String, String> $convertermealType =
+      const EnumNameConverter<MealType>(MealType.values);
+  static JsonTypeConverter2<MealQuantityUnit, String, String>
+  $converterquantityUnit = const EnumNameConverter<MealQuantityUnit>(
+    MealQuantityUnit.values,
+  );
+  static JsonTypeConverter2<MealQuantityUnit?, String?, String?>
+  $converterquantityUnitn = JsonTypeConverter2.asNullable(
+    $converterquantityUnit,
+  );
+  static JsonTypeConverter2<PlannedMealStatus, String, String>
+  $converterstatus = const EnumNameConverter<PlannedMealStatus>(
+    PlannedMealStatus.values,
+  );
+}
+
+class PlannedMeal extends DataClass implements Insertable<PlannedMeal> {
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isDeleted;
+  final SyncStatus syncStatus;
+  final DateTime plannedDate;
+  final MealType mealType;
+  final String name;
+  final double? quantityAmount;
+  final MealQuantityUnit? quantityUnit;
+  final int calories;
+  final double proteinG;
+  final double carbsG;
+  final double fatG;
+  final PlannedMealStatus status;
+  final String? loggedMealId;
+  const PlannedMeal({
+    required this.id,
+    required this.userId,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.isDeleted,
+    required this.syncStatus,
+    required this.plannedDate,
+    required this.mealType,
+    required this.name,
+    this.quantityAmount,
+    this.quantityUnit,
+    required this.calories,
+    required this.proteinG,
+    required this.carbsG,
+    required this.fatG,
+    required this.status,
+    this.loggedMealId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    {
+      map['sync_status'] = Variable<String>(
+        $PlannedMealsTable.$convertersyncStatus.toSql(syncStatus),
+      );
+    }
+    map['planned_date'] = Variable<DateTime>(plannedDate);
+    {
+      map['meal_type'] = Variable<String>(
+        $PlannedMealsTable.$convertermealType.toSql(mealType),
+      );
+    }
+    map['name'] = Variable<String>(name);
+    if (!nullToAbsent || quantityAmount != null) {
+      map['quantity_amount'] = Variable<double>(quantityAmount);
+    }
+    if (!nullToAbsent || quantityUnit != null) {
+      map['quantity_unit'] = Variable<String>(
+        $PlannedMealsTable.$converterquantityUnitn.toSql(quantityUnit),
+      );
+    }
+    map['calories'] = Variable<int>(calories);
+    map['protein_g'] = Variable<double>(proteinG);
+    map['carbs_g'] = Variable<double>(carbsG);
+    map['fat_g'] = Variable<double>(fatG);
+    {
+      map['status'] = Variable<String>(
+        $PlannedMealsTable.$converterstatus.toSql(status),
+      );
+    }
+    if (!nullToAbsent || loggedMealId != null) {
+      map['logged_meal_id'] = Variable<String>(loggedMealId);
+    }
+    return map;
+  }
+
+  PlannedMealsCompanion toCompanion(bool nullToAbsent) {
+    return PlannedMealsCompanion(
+      id: Value(id),
+      userId: Value(userId),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      isDeleted: Value(isDeleted),
+      syncStatus: Value(syncStatus),
+      plannedDate: Value(plannedDate),
+      mealType: Value(mealType),
+      name: Value(name),
+      quantityAmount: quantityAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quantityAmount),
+      quantityUnit: quantityUnit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(quantityUnit),
+      calories: Value(calories),
+      proteinG: Value(proteinG),
+      carbsG: Value(carbsG),
+      fatG: Value(fatG),
+      status: Value(status),
+      loggedMealId: loggedMealId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(loggedMealId),
+    );
+  }
+
+  factory PlannedMeal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PlannedMeal(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      syncStatus: $PlannedMealsTable.$convertersyncStatus.fromJson(
+        serializer.fromJson<String>(json['syncStatus']),
+      ),
+      plannedDate: serializer.fromJson<DateTime>(json['plannedDate']),
+      mealType: $PlannedMealsTable.$convertermealType.fromJson(
+        serializer.fromJson<String>(json['mealType']),
+      ),
+      name: serializer.fromJson<String>(json['name']),
+      quantityAmount: serializer.fromJson<double?>(json['quantityAmount']),
+      quantityUnit: $PlannedMealsTable.$converterquantityUnitn.fromJson(
+        serializer.fromJson<String?>(json['quantityUnit']),
+      ),
+      calories: serializer.fromJson<int>(json['calories']),
+      proteinG: serializer.fromJson<double>(json['proteinG']),
+      carbsG: serializer.fromJson<double>(json['carbsG']),
+      fatG: serializer.fromJson<double>(json['fatG']),
+      status: $PlannedMealsTable.$converterstatus.fromJson(
+        serializer.fromJson<String>(json['status']),
+      ),
+      loggedMealId: serializer.fromJson<String?>(json['loggedMealId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'syncStatus': serializer.toJson<String>(
+        $PlannedMealsTable.$convertersyncStatus.toJson(syncStatus),
+      ),
+      'plannedDate': serializer.toJson<DateTime>(plannedDate),
+      'mealType': serializer.toJson<String>(
+        $PlannedMealsTable.$convertermealType.toJson(mealType),
+      ),
+      'name': serializer.toJson<String>(name),
+      'quantityAmount': serializer.toJson<double?>(quantityAmount),
+      'quantityUnit': serializer.toJson<String?>(
+        $PlannedMealsTable.$converterquantityUnitn.toJson(quantityUnit),
+      ),
+      'calories': serializer.toJson<int>(calories),
+      'proteinG': serializer.toJson<double>(proteinG),
+      'carbsG': serializer.toJson<double>(carbsG),
+      'fatG': serializer.toJson<double>(fatG),
+      'status': serializer.toJson<String>(
+        $PlannedMealsTable.$converterstatus.toJson(status),
+      ),
+      'loggedMealId': serializer.toJson<String?>(loggedMealId),
+    };
+  }
+
+  PlannedMeal copyWith({
+    String? id,
+    String? userId,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    bool? isDeleted,
+    SyncStatus? syncStatus,
+    DateTime? plannedDate,
+    MealType? mealType,
+    String? name,
+    Value<double?> quantityAmount = const Value.absent(),
+    Value<MealQuantityUnit?> quantityUnit = const Value.absent(),
+    int? calories,
+    double? proteinG,
+    double? carbsG,
+    double? fatG,
+    PlannedMealStatus? status,
+    Value<String?> loggedMealId = const Value.absent(),
+  }) => PlannedMeal(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    isDeleted: isDeleted ?? this.isDeleted,
+    syncStatus: syncStatus ?? this.syncStatus,
+    plannedDate: plannedDate ?? this.plannedDate,
+    mealType: mealType ?? this.mealType,
+    name: name ?? this.name,
+    quantityAmount: quantityAmount.present
+        ? quantityAmount.value
+        : this.quantityAmount,
+    quantityUnit: quantityUnit.present ? quantityUnit.value : this.quantityUnit,
+    calories: calories ?? this.calories,
+    proteinG: proteinG ?? this.proteinG,
+    carbsG: carbsG ?? this.carbsG,
+    fatG: fatG ?? this.fatG,
+    status: status ?? this.status,
+    loggedMealId: loggedMealId.present ? loggedMealId.value : this.loggedMealId,
+  );
+  PlannedMeal copyWithCompanion(PlannedMealsCompanion data) {
+    return PlannedMeal(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      plannedDate: data.plannedDate.present
+          ? data.plannedDate.value
+          : this.plannedDate,
+      mealType: data.mealType.present ? data.mealType.value : this.mealType,
+      name: data.name.present ? data.name.value : this.name,
+      quantityAmount: data.quantityAmount.present
+          ? data.quantityAmount.value
+          : this.quantityAmount,
+      quantityUnit: data.quantityUnit.present
+          ? data.quantityUnit.value
+          : this.quantityUnit,
+      calories: data.calories.present ? data.calories.value : this.calories,
+      proteinG: data.proteinG.present ? data.proteinG.value : this.proteinG,
+      carbsG: data.carbsG.present ? data.carbsG.value : this.carbsG,
+      fatG: data.fatG.present ? data.fatG.value : this.fatG,
+      status: data.status.present ? data.status.value : this.status,
+      loggedMealId: data.loggedMealId.present
+          ? data.loggedMealId.value
+          : this.loggedMealId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlannedMeal(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('plannedDate: $plannedDate, ')
+          ..write('mealType: $mealType, ')
+          ..write('name: $name, ')
+          ..write('quantityAmount: $quantityAmount, ')
+          ..write('quantityUnit: $quantityUnit, ')
+          ..write('calories: $calories, ')
+          ..write('proteinG: $proteinG, ')
+          ..write('carbsG: $carbsG, ')
+          ..write('fatG: $fatG, ')
+          ..write('status: $status, ')
+          ..write('loggedMealId: $loggedMealId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    userId,
+    createdAt,
+    updatedAt,
+    isDeleted,
+    syncStatus,
+    plannedDate,
+    mealType,
+    name,
+    quantityAmount,
+    quantityUnit,
+    calories,
+    proteinG,
+    carbsG,
+    fatG,
+    status,
+    loggedMealId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PlannedMeal &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.isDeleted == this.isDeleted &&
+          other.syncStatus == this.syncStatus &&
+          other.plannedDate == this.plannedDate &&
+          other.mealType == this.mealType &&
+          other.name == this.name &&
+          other.quantityAmount == this.quantityAmount &&
+          other.quantityUnit == this.quantityUnit &&
+          other.calories == this.calories &&
+          other.proteinG == this.proteinG &&
+          other.carbsG == this.carbsG &&
+          other.fatG == this.fatG &&
+          other.status == this.status &&
+          other.loggedMealId == this.loggedMealId);
+}
+
+class PlannedMealsCompanion extends UpdateCompanion<PlannedMeal> {
+  final Value<String> id;
+  final Value<String> userId;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<bool> isDeleted;
+  final Value<SyncStatus> syncStatus;
+  final Value<DateTime> plannedDate;
+  final Value<MealType> mealType;
+  final Value<String> name;
+  final Value<double?> quantityAmount;
+  final Value<MealQuantityUnit?> quantityUnit;
+  final Value<int> calories;
+  final Value<double> proteinG;
+  final Value<double> carbsG;
+  final Value<double> fatG;
+  final Value<PlannedMealStatus> status;
+  final Value<String?> loggedMealId;
+  final Value<int> rowid;
+  const PlannedMealsCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.plannedDate = const Value.absent(),
+    this.mealType = const Value.absent(),
+    this.name = const Value.absent(),
+    this.quantityAmount = const Value.absent(),
+    this.quantityUnit = const Value.absent(),
+    this.calories = const Value.absent(),
+    this.proteinG = const Value.absent(),
+    this.carbsG = const Value.absent(),
+    this.fatG = const Value.absent(),
+    this.status = const Value.absent(),
+    this.loggedMealId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PlannedMealsCompanion.insert({
+    required String id,
+    required String userId,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.isDeleted = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    required DateTime plannedDate,
+    required MealType mealType,
+    required String name,
+    this.quantityAmount = const Value.absent(),
+    this.quantityUnit = const Value.absent(),
+    required int calories,
+    this.proteinG = const Value.absent(),
+    this.carbsG = const Value.absent(),
+    this.fatG = const Value.absent(),
+    this.status = const Value.absent(),
+    this.loggedMealId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       userId = Value(userId),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       plannedDate = Value(plannedDate),
+       mealType = Value(mealType),
+       name = Value(name),
+       calories = Value(calories);
+  static Insertable<PlannedMeal> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? isDeleted,
+    Expression<String>? syncStatus,
+    Expression<DateTime>? plannedDate,
+    Expression<String>? mealType,
+    Expression<String>? name,
+    Expression<double>? quantityAmount,
+    Expression<String>? quantityUnit,
+    Expression<int>? calories,
+    Expression<double>? proteinG,
+    Expression<double>? carbsG,
+    Expression<double>? fatG,
+    Expression<String>? status,
+    Expression<String>? loggedMealId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (plannedDate != null) 'planned_date': plannedDate,
+      if (mealType != null) 'meal_type': mealType,
+      if (name != null) 'name': name,
+      if (quantityAmount != null) 'quantity_amount': quantityAmount,
+      if (quantityUnit != null) 'quantity_unit': quantityUnit,
+      if (calories != null) 'calories': calories,
+      if (proteinG != null) 'protein_g': proteinG,
+      if (carbsG != null) 'carbs_g': carbsG,
+      if (fatG != null) 'fat_g': fatG,
+      if (status != null) 'status': status,
+      if (loggedMealId != null) 'logged_meal_id': loggedMealId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PlannedMealsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? userId,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<bool>? isDeleted,
+    Value<SyncStatus>? syncStatus,
+    Value<DateTime>? plannedDate,
+    Value<MealType>? mealType,
+    Value<String>? name,
+    Value<double?>? quantityAmount,
+    Value<MealQuantityUnit?>? quantityUnit,
+    Value<int>? calories,
+    Value<double>? proteinG,
+    Value<double>? carbsG,
+    Value<double>? fatG,
+    Value<PlannedMealStatus>? status,
+    Value<String?>? loggedMealId,
+    Value<int>? rowid,
+  }) {
+    return PlannedMealsCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isDeleted: isDeleted ?? this.isDeleted,
+      syncStatus: syncStatus ?? this.syncStatus,
+      plannedDate: plannedDate ?? this.plannedDate,
+      mealType: mealType ?? this.mealType,
+      name: name ?? this.name,
+      quantityAmount: quantityAmount ?? this.quantityAmount,
+      quantityUnit: quantityUnit ?? this.quantityUnit,
+      calories: calories ?? this.calories,
+      proteinG: proteinG ?? this.proteinG,
+      carbsG: carbsG ?? this.carbsG,
+      fatG: fatG ?? this.fatG,
+      status: status ?? this.status,
+      loggedMealId: loggedMealId ?? this.loggedMealId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(
+        $PlannedMealsTable.$convertersyncStatus.toSql(syncStatus.value),
+      );
+    }
+    if (plannedDate.present) {
+      map['planned_date'] = Variable<DateTime>(plannedDate.value);
+    }
+    if (mealType.present) {
+      map['meal_type'] = Variable<String>(
+        $PlannedMealsTable.$convertermealType.toSql(mealType.value),
+      );
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (quantityAmount.present) {
+      map['quantity_amount'] = Variable<double>(quantityAmount.value);
+    }
+    if (quantityUnit.present) {
+      map['quantity_unit'] = Variable<String>(
+        $PlannedMealsTable.$converterquantityUnitn.toSql(quantityUnit.value),
+      );
+    }
+    if (calories.present) {
+      map['calories'] = Variable<int>(calories.value);
+    }
+    if (proteinG.present) {
+      map['protein_g'] = Variable<double>(proteinG.value);
+    }
+    if (carbsG.present) {
+      map['carbs_g'] = Variable<double>(carbsG.value);
+    }
+    if (fatG.present) {
+      map['fat_g'] = Variable<double>(fatG.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        $PlannedMealsTable.$converterstatus.toSql(status.value),
+      );
+    }
+    if (loggedMealId.present) {
+      map['logged_meal_id'] = Variable<String>(loggedMealId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PlannedMealsCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('plannedDate: $plannedDate, ')
+          ..write('mealType: $mealType, ')
+          ..write('name: $name, ')
+          ..write('quantityAmount: $quantityAmount, ')
+          ..write('quantityUnit: $quantityUnit, ')
+          ..write('calories: $calories, ')
+          ..write('proteinG: $proteinG, ')
+          ..write('carbsG: $carbsG, ')
+          ..write('fatG: $fatG, ')
+          ..write('status: $status, ')
+          ..write('loggedMealId: $loggedMealId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CustomFoodsTable extends CustomFoods
+    with TableInfo<$CustomFoodsTable, CustomFood> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CustomFoodsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isDeletedMeta = const VerificationMeta(
+    'isDeleted',
+  );
+  @override
+  late final GeneratedColumn<bool> isDeleted = GeneratedColumn<bool>(
+    'is_deleted',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_deleted" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<SyncStatus, String> syncStatus =
+      GeneratedColumn<String>(
+        'sync_status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(SyncStatus.pending.name),
+      ).withConverter<SyncStatus>($CustomFoodsTable.$convertersyncStatus);
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _caloriesPer100Meta = const VerificationMeta(
+    'caloriesPer100',
+  );
+  @override
+  late final GeneratedColumn<double> caloriesPer100 = GeneratedColumn<double>(
+    'calories_per100',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _proteinPer100Meta = const VerificationMeta(
+    'proteinPer100',
+  );
+  @override
+  late final GeneratedColumn<double> proteinPer100 = GeneratedColumn<double>(
+    'protein_per100',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _carbsPer100Meta = const VerificationMeta(
+    'carbsPer100',
+  );
+  @override
+  late final GeneratedColumn<double> carbsPer100 = GeneratedColumn<double>(
+    'carbs_per100',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _fatPer100Meta = const VerificationMeta(
+    'fatPer100',
+  );
+  @override
+  late final GeneratedColumn<double> fatPer100 = GeneratedColumn<double>(
+    'fat_per100',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _defaultAmountMeta = const VerificationMeta(
+    'defaultAmount',
+  );
+  @override
+  late final GeneratedColumn<double> defaultAmount = GeneratedColumn<double>(
+    'default_amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<MealQuantityUnit, String> unit =
+      GeneratedColumn<String>(
+        'unit',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(MealQuantityUnit.g.name),
+      ).withConverter<MealQuantityUnit>($CustomFoodsTable.$converterunit);
+  static const VerificationMeta _isFavoriteMeta = const VerificationMeta(
+    'isFavorite',
+  );
+  @override
+  late final GeneratedColumn<bool> isFavorite = GeneratedColumn<bool>(
+    'is_favorite',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_favorite" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    userId,
+    createdAt,
+    updatedAt,
+    isDeleted,
+    syncStatus,
+    name,
+    caloriesPer100,
+    proteinPer100,
+    carbsPer100,
+    fatPer100,
+    defaultAmount,
+    unit,
+    isFavorite,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'custom_foods';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CustomFood> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('is_deleted')) {
+      context.handle(
+        _isDeletedMeta,
+        isDeleted.isAcceptableOrUnknown(data['is_deleted']!, _isDeletedMeta),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('calories_per100')) {
+      context.handle(
+        _caloriesPer100Meta,
+        caloriesPer100.isAcceptableOrUnknown(
+          data['calories_per100']!,
+          _caloriesPer100Meta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_caloriesPer100Meta);
+    }
+    if (data.containsKey('protein_per100')) {
+      context.handle(
+        _proteinPer100Meta,
+        proteinPer100.isAcceptableOrUnknown(
+          data['protein_per100']!,
+          _proteinPer100Meta,
+        ),
+      );
+    }
+    if (data.containsKey('carbs_per100')) {
+      context.handle(
+        _carbsPer100Meta,
+        carbsPer100.isAcceptableOrUnknown(
+          data['carbs_per100']!,
+          _carbsPer100Meta,
+        ),
+      );
+    }
+    if (data.containsKey('fat_per100')) {
+      context.handle(
+        _fatPer100Meta,
+        fatPer100.isAcceptableOrUnknown(data['fat_per100']!, _fatPer100Meta),
+      );
+    }
+    if (data.containsKey('default_amount')) {
+      context.handle(
+        _defaultAmountMeta,
+        defaultAmount.isAcceptableOrUnknown(
+          data['default_amount']!,
+          _defaultAmountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_defaultAmountMeta);
+    }
+    if (data.containsKey('is_favorite')) {
+      context.handle(
+        _isFavoriteMeta,
+        isFavorite.isAcceptableOrUnknown(data['is_favorite']!, _isFavoriteMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  CustomFood map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CustomFood(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      isDeleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_deleted'],
+      )!,
+      syncStatus: $CustomFoodsTable.$convertersyncStatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}sync_status'],
+        )!,
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      caloriesPer100: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}calories_per100'],
+      )!,
+      proteinPer100: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}protein_per100'],
+      )!,
+      carbsPer100: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}carbs_per100'],
+      )!,
+      fatPer100: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}fat_per100'],
+      )!,
+      defaultAmount: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}default_amount'],
+      )!,
+      unit: $CustomFoodsTable.$converterunit.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}unit'],
+        )!,
+      ),
+      isFavorite: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_favorite'],
+      )!,
+    );
+  }
+
+  @override
+  $CustomFoodsTable createAlias(String alias) {
+    return $CustomFoodsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<SyncStatus, String, String> $convertersyncStatus =
+      const EnumNameConverter<SyncStatus>(SyncStatus.values);
+  static JsonTypeConverter2<MealQuantityUnit, String, String> $converterunit =
+      const EnumNameConverter<MealQuantityUnit>(MealQuantityUnit.values);
+}
+
+class CustomFood extends DataClass implements Insertable<CustomFood> {
+  final String id;
+  final String userId;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final bool isDeleted;
+  final SyncStatus syncStatus;
+  final String name;
+  final double caloriesPer100;
+  final double proteinPer100;
+  final double carbsPer100;
+  final double fatPer100;
+  final double defaultAmount;
+  final MealQuantityUnit unit;
+  final bool isFavorite;
+  const CustomFood({
+    required this.id,
+    required this.userId,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.isDeleted,
+    required this.syncStatus,
+    required this.name,
+    required this.caloriesPer100,
+    required this.proteinPer100,
+    required this.carbsPer100,
+    required this.fatPer100,
+    required this.defaultAmount,
+    required this.unit,
+    required this.isFavorite,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['is_deleted'] = Variable<bool>(isDeleted);
+    {
+      map['sync_status'] = Variable<String>(
+        $CustomFoodsTable.$convertersyncStatus.toSql(syncStatus),
+      );
+    }
+    map['name'] = Variable<String>(name);
+    map['calories_per100'] = Variable<double>(caloriesPer100);
+    map['protein_per100'] = Variable<double>(proteinPer100);
+    map['carbs_per100'] = Variable<double>(carbsPer100);
+    map['fat_per100'] = Variable<double>(fatPer100);
+    map['default_amount'] = Variable<double>(defaultAmount);
+    {
+      map['unit'] = Variable<String>(
+        $CustomFoodsTable.$converterunit.toSql(unit),
+      );
+    }
+    map['is_favorite'] = Variable<bool>(isFavorite);
+    return map;
+  }
+
+  CustomFoodsCompanion toCompanion(bool nullToAbsent) {
+    return CustomFoodsCompanion(
+      id: Value(id),
+      userId: Value(userId),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      isDeleted: Value(isDeleted),
+      syncStatus: Value(syncStatus),
+      name: Value(name),
+      caloriesPer100: Value(caloriesPer100),
+      proteinPer100: Value(proteinPer100),
+      carbsPer100: Value(carbsPer100),
+      fatPer100: Value(fatPer100),
+      defaultAmount: Value(defaultAmount),
+      unit: Value(unit),
+      isFavorite: Value(isFavorite),
+    );
+  }
+
+  factory CustomFood.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CustomFood(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      isDeleted: serializer.fromJson<bool>(json['isDeleted']),
+      syncStatus: $CustomFoodsTable.$convertersyncStatus.fromJson(
+        serializer.fromJson<String>(json['syncStatus']),
+      ),
+      name: serializer.fromJson<String>(json['name']),
+      caloriesPer100: serializer.fromJson<double>(json['caloriesPer100']),
+      proteinPer100: serializer.fromJson<double>(json['proteinPer100']),
+      carbsPer100: serializer.fromJson<double>(json['carbsPer100']),
+      fatPer100: serializer.fromJson<double>(json['fatPer100']),
+      defaultAmount: serializer.fromJson<double>(json['defaultAmount']),
+      unit: $CustomFoodsTable.$converterunit.fromJson(
+        serializer.fromJson<String>(json['unit']),
+      ),
+      isFavorite: serializer.fromJson<bool>(json['isFavorite']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'isDeleted': serializer.toJson<bool>(isDeleted),
+      'syncStatus': serializer.toJson<String>(
+        $CustomFoodsTable.$convertersyncStatus.toJson(syncStatus),
+      ),
+      'name': serializer.toJson<String>(name),
+      'caloriesPer100': serializer.toJson<double>(caloriesPer100),
+      'proteinPer100': serializer.toJson<double>(proteinPer100),
+      'carbsPer100': serializer.toJson<double>(carbsPer100),
+      'fatPer100': serializer.toJson<double>(fatPer100),
+      'defaultAmount': serializer.toJson<double>(defaultAmount),
+      'unit': serializer.toJson<String>(
+        $CustomFoodsTable.$converterunit.toJson(unit),
+      ),
+      'isFavorite': serializer.toJson<bool>(isFavorite),
+    };
+  }
+
+  CustomFood copyWith({
+    String? id,
+    String? userId,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    bool? isDeleted,
+    SyncStatus? syncStatus,
+    String? name,
+    double? caloriesPer100,
+    double? proteinPer100,
+    double? carbsPer100,
+    double? fatPer100,
+    double? defaultAmount,
+    MealQuantityUnit? unit,
+    bool? isFavorite,
+  }) => CustomFood(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    isDeleted: isDeleted ?? this.isDeleted,
+    syncStatus: syncStatus ?? this.syncStatus,
+    name: name ?? this.name,
+    caloriesPer100: caloriesPer100 ?? this.caloriesPer100,
+    proteinPer100: proteinPer100 ?? this.proteinPer100,
+    carbsPer100: carbsPer100 ?? this.carbsPer100,
+    fatPer100: fatPer100 ?? this.fatPer100,
+    defaultAmount: defaultAmount ?? this.defaultAmount,
+    unit: unit ?? this.unit,
+    isFavorite: isFavorite ?? this.isFavorite,
+  );
+  CustomFood copyWithCompanion(CustomFoodsCompanion data) {
+    return CustomFood(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      isDeleted: data.isDeleted.present ? data.isDeleted.value : this.isDeleted,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      name: data.name.present ? data.name.value : this.name,
+      caloriesPer100: data.caloriesPer100.present
+          ? data.caloriesPer100.value
+          : this.caloriesPer100,
+      proteinPer100: data.proteinPer100.present
+          ? data.proteinPer100.value
+          : this.proteinPer100,
+      carbsPer100: data.carbsPer100.present
+          ? data.carbsPer100.value
+          : this.carbsPer100,
+      fatPer100: data.fatPer100.present ? data.fatPer100.value : this.fatPer100,
+      defaultAmount: data.defaultAmount.present
+          ? data.defaultAmount.value
+          : this.defaultAmount,
+      unit: data.unit.present ? data.unit.value : this.unit,
+      isFavorite: data.isFavorite.present
+          ? data.isFavorite.value
+          : this.isFavorite,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomFood(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('name: $name, ')
+          ..write('caloriesPer100: $caloriesPer100, ')
+          ..write('proteinPer100: $proteinPer100, ')
+          ..write('carbsPer100: $carbsPer100, ')
+          ..write('fatPer100: $fatPer100, ')
+          ..write('defaultAmount: $defaultAmount, ')
+          ..write('unit: $unit, ')
+          ..write('isFavorite: $isFavorite')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    userId,
+    createdAt,
+    updatedAt,
+    isDeleted,
+    syncStatus,
+    name,
+    caloriesPer100,
+    proteinPer100,
+    carbsPer100,
+    fatPer100,
+    defaultAmount,
+    unit,
+    isFavorite,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CustomFood &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.isDeleted == this.isDeleted &&
+          other.syncStatus == this.syncStatus &&
+          other.name == this.name &&
+          other.caloriesPer100 == this.caloriesPer100 &&
+          other.proteinPer100 == this.proteinPer100 &&
+          other.carbsPer100 == this.carbsPer100 &&
+          other.fatPer100 == this.fatPer100 &&
+          other.defaultAmount == this.defaultAmount &&
+          other.unit == this.unit &&
+          other.isFavorite == this.isFavorite);
+}
+
+class CustomFoodsCompanion extends UpdateCompanion<CustomFood> {
+  final Value<String> id;
+  final Value<String> userId;
+  final Value<DateTime> createdAt;
+  final Value<DateTime> updatedAt;
+  final Value<bool> isDeleted;
+  final Value<SyncStatus> syncStatus;
+  final Value<String> name;
+  final Value<double> caloriesPer100;
+  final Value<double> proteinPer100;
+  final Value<double> carbsPer100;
+  final Value<double> fatPer100;
+  final Value<double> defaultAmount;
+  final Value<MealQuantityUnit> unit;
+  final Value<bool> isFavorite;
+  final Value<int> rowid;
+  const CustomFoodsCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.isDeleted = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.name = const Value.absent(),
+    this.caloriesPer100 = const Value.absent(),
+    this.proteinPer100 = const Value.absent(),
+    this.carbsPer100 = const Value.absent(),
+    this.fatPer100 = const Value.absent(),
+    this.defaultAmount = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.isFavorite = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CustomFoodsCompanion.insert({
+    required String id,
+    required String userId,
+    required DateTime createdAt,
+    required DateTime updatedAt,
+    this.isDeleted = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    required String name,
+    required double caloriesPer100,
+    this.proteinPer100 = const Value.absent(),
+    this.carbsPer100 = const Value.absent(),
+    this.fatPer100 = const Value.absent(),
+    required double defaultAmount,
+    this.unit = const Value.absent(),
+    this.isFavorite = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       userId = Value(userId),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       name = Value(name),
+       caloriesPer100 = Value(caloriesPer100),
+       defaultAmount = Value(defaultAmount);
+  static Insertable<CustomFood> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<DateTime>? createdAt,
+    Expression<DateTime>? updatedAt,
+    Expression<bool>? isDeleted,
+    Expression<String>? syncStatus,
+    Expression<String>? name,
+    Expression<double>? caloriesPer100,
+    Expression<double>? proteinPer100,
+    Expression<double>? carbsPer100,
+    Expression<double>? fatPer100,
+    Expression<double>? defaultAmount,
+    Expression<String>? unit,
+    Expression<bool>? isFavorite,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (isDeleted != null) 'is_deleted': isDeleted,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (name != null) 'name': name,
+      if (caloriesPer100 != null) 'calories_per100': caloriesPer100,
+      if (proteinPer100 != null) 'protein_per100': proteinPer100,
+      if (carbsPer100 != null) 'carbs_per100': carbsPer100,
+      if (fatPer100 != null) 'fat_per100': fatPer100,
+      if (defaultAmount != null) 'default_amount': defaultAmount,
+      if (unit != null) 'unit': unit,
+      if (isFavorite != null) 'is_favorite': isFavorite,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CustomFoodsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? userId,
+    Value<DateTime>? createdAt,
+    Value<DateTime>? updatedAt,
+    Value<bool>? isDeleted,
+    Value<SyncStatus>? syncStatus,
+    Value<String>? name,
+    Value<double>? caloriesPer100,
+    Value<double>? proteinPer100,
+    Value<double>? carbsPer100,
+    Value<double>? fatPer100,
+    Value<double>? defaultAmount,
+    Value<MealQuantityUnit>? unit,
+    Value<bool>? isFavorite,
+    Value<int>? rowid,
+  }) {
+    return CustomFoodsCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      isDeleted: isDeleted ?? this.isDeleted,
+      syncStatus: syncStatus ?? this.syncStatus,
+      name: name ?? this.name,
+      caloriesPer100: caloriesPer100 ?? this.caloriesPer100,
+      proteinPer100: proteinPer100 ?? this.proteinPer100,
+      carbsPer100: carbsPer100 ?? this.carbsPer100,
+      fatPer100: fatPer100 ?? this.fatPer100,
+      defaultAmount: defaultAmount ?? this.defaultAmount,
+      unit: unit ?? this.unit,
+      isFavorite: isFavorite ?? this.isFavorite,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (isDeleted.present) {
+      map['is_deleted'] = Variable<bool>(isDeleted.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(
+        $CustomFoodsTable.$convertersyncStatus.toSql(syncStatus.value),
+      );
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (caloriesPer100.present) {
+      map['calories_per100'] = Variable<double>(caloriesPer100.value);
+    }
+    if (proteinPer100.present) {
+      map['protein_per100'] = Variable<double>(proteinPer100.value);
+    }
+    if (carbsPer100.present) {
+      map['carbs_per100'] = Variable<double>(carbsPer100.value);
+    }
+    if (fatPer100.present) {
+      map['fat_per100'] = Variable<double>(fatPer100.value);
+    }
+    if (defaultAmount.present) {
+      map['default_amount'] = Variable<double>(defaultAmount.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(
+        $CustomFoodsTable.$converterunit.toSql(unit.value),
+      );
+    }
+    if (isFavorite.present) {
+      map['is_favorite'] = Variable<bool>(isFavorite.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CustomFoodsCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('isDeleted: $isDeleted, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('name: $name, ')
+          ..write('caloriesPer100: $caloriesPer100, ')
+          ..write('proteinPer100: $proteinPer100, ')
+          ..write('carbsPer100: $carbsPer100, ')
+          ..write('fatPer100: $fatPer100, ')
+          ..write('defaultAmount: $defaultAmount, ')
+          ..write('unit: $unit, ')
+          ..write('isFavorite: $isFavorite, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7792,6 +9600,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BodyMetricsTable bodyMetrics = $BodyMetricsTable(this);
   late final $SetLogsTable setLogs = $SetLogsTable(this);
   late final $WeeklyPlansTable weeklyPlans = $WeeklyPlansTable(this);
+  late final $PlannedMealsTable plannedMeals = $PlannedMealsTable(this);
+  late final $CustomFoodsTable customFoods = $CustomFoodsTable(this);
   late final WorkoutDao workoutDao = WorkoutDao(this as AppDatabase);
   late final MealsDao mealsDao = MealsDao(this as AppDatabase);
   late final WaterLogsDao waterLogsDao = WaterLogsDao(this as AppDatabase);
@@ -7806,6 +9616,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final SetLogsDao setLogsDao = SetLogsDao(this as AppDatabase);
   late final WeeklyPlanDao weeklyPlanDao = WeeklyPlanDao(this as AppDatabase);
+  late final PlannedMealsDao plannedMealsDao = PlannedMealsDao(
+    this as AppDatabase,
+  );
+  late final CustomFoodsDao customFoodsDao = CustomFoodsDao(
+    this as AppDatabase,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -7822,6 +9638,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     bodyMetrics,
     setLogs,
     weeklyPlans,
+    plannedMeals,
+    customFoods,
   ];
 }
 
@@ -11586,6 +13404,854 @@ typedef $$WeeklyPlansTableProcessedTableManager =
       WeeklyPlan,
       PrefetchHooks Function()
     >;
+typedef $$PlannedMealsTableCreateCompanionBuilder =
+    PlannedMealsCompanion Function({
+      required String id,
+      required String userId,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<bool> isDeleted,
+      Value<SyncStatus> syncStatus,
+      required DateTime plannedDate,
+      required MealType mealType,
+      required String name,
+      Value<double?> quantityAmount,
+      Value<MealQuantityUnit?> quantityUnit,
+      required int calories,
+      Value<double> proteinG,
+      Value<double> carbsG,
+      Value<double> fatG,
+      Value<PlannedMealStatus> status,
+      Value<String?> loggedMealId,
+      Value<int> rowid,
+    });
+typedef $$PlannedMealsTableUpdateCompanionBuilder =
+    PlannedMealsCompanion Function({
+      Value<String> id,
+      Value<String> userId,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<bool> isDeleted,
+      Value<SyncStatus> syncStatus,
+      Value<DateTime> plannedDate,
+      Value<MealType> mealType,
+      Value<String> name,
+      Value<double?> quantityAmount,
+      Value<MealQuantityUnit?> quantityUnit,
+      Value<int> calories,
+      Value<double> proteinG,
+      Value<double> carbsG,
+      Value<double> fatG,
+      Value<PlannedMealStatus> status,
+      Value<String?> loggedMealId,
+      Value<int> rowid,
+    });
+
+class $$PlannedMealsTableFilterComposer
+    extends Composer<_$AppDatabase, $PlannedMealsTable> {
+  $$PlannedMealsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SyncStatus, SyncStatus, String>
+  get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<DateTime> get plannedDate => $composableBuilder(
+    column: $table.plannedDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MealType, MealType, String> get mealType =>
+      $composableBuilder(
+        column: $table.mealType,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get quantityAmount => $composableBuilder(
+    column: $table.quantityAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MealQuantityUnit?, MealQuantityUnit, String>
+  get quantityUnit => $composableBuilder(
+    column: $table.quantityUnit,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get calories => $composableBuilder(
+    column: $table.calories,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get proteinG => $composableBuilder(
+    column: $table.proteinG,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get carbsG => $composableBuilder(
+    column: $table.carbsG,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fatG => $composableBuilder(
+    column: $table.fatG,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<PlannedMealStatus, PlannedMealStatus, String>
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get loggedMealId => $composableBuilder(
+    column: $table.loggedMealId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PlannedMealsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PlannedMealsTable> {
+  $$PlannedMealsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get plannedDate => $composableBuilder(
+    column: $table.plannedDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mealType => $composableBuilder(
+    column: $table.mealType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get quantityAmount => $composableBuilder(
+    column: $table.quantityAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get quantityUnit => $composableBuilder(
+    column: $table.quantityUnit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get calories => $composableBuilder(
+    column: $table.calories,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get proteinG => $composableBuilder(
+    column: $table.proteinG,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get carbsG => $composableBuilder(
+    column: $table.carbsG,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fatG => $composableBuilder(
+    column: $table.fatG,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get loggedMealId => $composableBuilder(
+    column: $table.loggedMealId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PlannedMealsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PlannedMealsTable> {
+  $$PlannedMealsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SyncStatus, String> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<DateTime> get plannedDate => $composableBuilder(
+    column: $table.plannedDate,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<MealType, String> get mealType =>
+      $composableBuilder(column: $table.mealType, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get quantityAmount => $composableBuilder(
+    column: $table.quantityAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<MealQuantityUnit?, String>
+  get quantityUnit => $composableBuilder(
+    column: $table.quantityUnit,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get calories =>
+      $composableBuilder(column: $table.calories, builder: (column) => column);
+
+  GeneratedColumn<double> get proteinG =>
+      $composableBuilder(column: $table.proteinG, builder: (column) => column);
+
+  GeneratedColumn<double> get carbsG =>
+      $composableBuilder(column: $table.carbsG, builder: (column) => column);
+
+  GeneratedColumn<double> get fatG =>
+      $composableBuilder(column: $table.fatG, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PlannedMealStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get loggedMealId => $composableBuilder(
+    column: $table.loggedMealId,
+    builder: (column) => column,
+  );
+}
+
+class $$PlannedMealsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PlannedMealsTable,
+          PlannedMeal,
+          $$PlannedMealsTableFilterComposer,
+          $$PlannedMealsTableOrderingComposer,
+          $$PlannedMealsTableAnnotationComposer,
+          $$PlannedMealsTableCreateCompanionBuilder,
+          $$PlannedMealsTableUpdateCompanionBuilder,
+          (
+            PlannedMeal,
+            BaseReferences<_$AppDatabase, $PlannedMealsTable, PlannedMeal>,
+          ),
+          PlannedMeal,
+          PrefetchHooks Function()
+        > {
+  $$PlannedMealsTableTableManager(_$AppDatabase db, $PlannedMealsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PlannedMealsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PlannedMealsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PlannedMealsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
+                Value<DateTime> plannedDate = const Value.absent(),
+                Value<MealType> mealType = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double?> quantityAmount = const Value.absent(),
+                Value<MealQuantityUnit?> quantityUnit = const Value.absent(),
+                Value<int> calories = const Value.absent(),
+                Value<double> proteinG = const Value.absent(),
+                Value<double> carbsG = const Value.absent(),
+                Value<double> fatG = const Value.absent(),
+                Value<PlannedMealStatus> status = const Value.absent(),
+                Value<String?> loggedMealId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PlannedMealsCompanion(
+                id: id,
+                userId: userId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                isDeleted: isDeleted,
+                syncStatus: syncStatus,
+                plannedDate: plannedDate,
+                mealType: mealType,
+                name: name,
+                quantityAmount: quantityAmount,
+                quantityUnit: quantityUnit,
+                calories: calories,
+                proteinG: proteinG,
+                carbsG: carbsG,
+                fatG: fatG,
+                status: status,
+                loggedMealId: loggedMealId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String userId,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<bool> isDeleted = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
+                required DateTime plannedDate,
+                required MealType mealType,
+                required String name,
+                Value<double?> quantityAmount = const Value.absent(),
+                Value<MealQuantityUnit?> quantityUnit = const Value.absent(),
+                required int calories,
+                Value<double> proteinG = const Value.absent(),
+                Value<double> carbsG = const Value.absent(),
+                Value<double> fatG = const Value.absent(),
+                Value<PlannedMealStatus> status = const Value.absent(),
+                Value<String?> loggedMealId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PlannedMealsCompanion.insert(
+                id: id,
+                userId: userId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                isDeleted: isDeleted,
+                syncStatus: syncStatus,
+                plannedDate: plannedDate,
+                mealType: mealType,
+                name: name,
+                quantityAmount: quantityAmount,
+                quantityUnit: quantityUnit,
+                calories: calories,
+                proteinG: proteinG,
+                carbsG: carbsG,
+                fatG: fatG,
+                status: status,
+                loggedMealId: loggedMealId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PlannedMealsTable, PlannedMeal>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PlannedMealsTable,
+                    PlannedMeal
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PlannedMealsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PlannedMealsTable,
+      PlannedMeal,
+      $$PlannedMealsTableFilterComposer,
+      $$PlannedMealsTableOrderingComposer,
+      $$PlannedMealsTableAnnotationComposer,
+      $$PlannedMealsTableCreateCompanionBuilder,
+      $$PlannedMealsTableUpdateCompanionBuilder,
+      (
+        PlannedMeal,
+        BaseReferences<_$AppDatabase, $PlannedMealsTable, PlannedMeal>,
+      ),
+      PlannedMeal,
+      PrefetchHooks Function()
+    >;
+typedef $$CustomFoodsTableCreateCompanionBuilder =
+    CustomFoodsCompanion Function({
+      required String id,
+      required String userId,
+      required DateTime createdAt,
+      required DateTime updatedAt,
+      Value<bool> isDeleted,
+      Value<SyncStatus> syncStatus,
+      required String name,
+      required double caloriesPer100,
+      Value<double> proteinPer100,
+      Value<double> carbsPer100,
+      Value<double> fatPer100,
+      required double defaultAmount,
+      Value<MealQuantityUnit> unit,
+      Value<bool> isFavorite,
+      Value<int> rowid,
+    });
+typedef $$CustomFoodsTableUpdateCompanionBuilder =
+    CustomFoodsCompanion Function({
+      Value<String> id,
+      Value<String> userId,
+      Value<DateTime> createdAt,
+      Value<DateTime> updatedAt,
+      Value<bool> isDeleted,
+      Value<SyncStatus> syncStatus,
+      Value<String> name,
+      Value<double> caloriesPer100,
+      Value<double> proteinPer100,
+      Value<double> carbsPer100,
+      Value<double> fatPer100,
+      Value<double> defaultAmount,
+      Value<MealQuantityUnit> unit,
+      Value<bool> isFavorite,
+      Value<int> rowid,
+    });
+
+class $$CustomFoodsTableFilterComposer
+    extends Composer<_$AppDatabase, $CustomFoodsTable> {
+  $$CustomFoodsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SyncStatus, SyncStatus, String>
+  get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get caloriesPer100 => $composableBuilder(
+    column: $table.caloriesPer100,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get proteinPer100 => $composableBuilder(
+    column: $table.proteinPer100,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get carbsPer100 => $composableBuilder(
+    column: $table.carbsPer100,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get fatPer100 => $composableBuilder(
+    column: $table.fatPer100,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get defaultAmount => $composableBuilder(
+    column: $table.defaultAmount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<MealQuantityUnit, MealQuantityUnit, String>
+  get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CustomFoodsTableOrderingComposer
+    extends Composer<_$AppDatabase, $CustomFoodsTable> {
+  $$CustomFoodsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isDeleted => $composableBuilder(
+    column: $table.isDeleted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get caloriesPer100 => $composableBuilder(
+    column: $table.caloriesPer100,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get proteinPer100 => $composableBuilder(
+    column: $table.proteinPer100,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get carbsPer100 => $composableBuilder(
+    column: $table.carbsPer100,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get fatPer100 => $composableBuilder(
+    column: $table.fatPer100,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get defaultAmount => $composableBuilder(
+    column: $table.defaultAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CustomFoodsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CustomFoodsTable> {
+  $$CustomFoodsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isDeleted =>
+      $composableBuilder(column: $table.isDeleted, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SyncStatus, String> get syncStatus =>
+      $composableBuilder(
+        column: $table.syncStatus,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<double> get caloriesPer100 => $composableBuilder(
+    column: $table.caloriesPer100,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get proteinPer100 => $composableBuilder(
+    column: $table.proteinPer100,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get carbsPer100 => $composableBuilder(
+    column: $table.carbsPer100,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get fatPer100 =>
+      $composableBuilder(column: $table.fatPer100, builder: (column) => column);
+
+  GeneratedColumn<double> get defaultAmount => $composableBuilder(
+    column: $table.defaultAmount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<MealQuantityUnit, String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<bool> get isFavorite => $composableBuilder(
+    column: $table.isFavorite,
+    builder: (column) => column,
+  );
+}
+
+class $$CustomFoodsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CustomFoodsTable,
+          CustomFood,
+          $$CustomFoodsTableFilterComposer,
+          $$CustomFoodsTableOrderingComposer,
+          $$CustomFoodsTableAnnotationComposer,
+          $$CustomFoodsTableCreateCompanionBuilder,
+          $$CustomFoodsTableUpdateCompanionBuilder,
+          (
+            CustomFood,
+            BaseReferences<_$AppDatabase, $CustomFoodsTable, CustomFood>,
+          ),
+          CustomFood,
+          PrefetchHooks Function()
+        > {
+  $$CustomFoodsTableTableManager(_$AppDatabase db, $CustomFoodsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CustomFoodsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CustomFoodsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CustomFoodsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<bool> isDeleted = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<double> caloriesPer100 = const Value.absent(),
+                Value<double> proteinPer100 = const Value.absent(),
+                Value<double> carbsPer100 = const Value.absent(),
+                Value<double> fatPer100 = const Value.absent(),
+                Value<double> defaultAmount = const Value.absent(),
+                Value<MealQuantityUnit> unit = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomFoodsCompanion(
+                id: id,
+                userId: userId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                isDeleted: isDeleted,
+                syncStatus: syncStatus,
+                name: name,
+                caloriesPer100: caloriesPer100,
+                proteinPer100: proteinPer100,
+                carbsPer100: carbsPer100,
+                fatPer100: fatPer100,
+                defaultAmount: defaultAmount,
+                unit: unit,
+                isFavorite: isFavorite,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String userId,
+                required DateTime createdAt,
+                required DateTime updatedAt,
+                Value<bool> isDeleted = const Value.absent(),
+                Value<SyncStatus> syncStatus = const Value.absent(),
+                required String name,
+                required double caloriesPer100,
+                Value<double> proteinPer100 = const Value.absent(),
+                Value<double> carbsPer100 = const Value.absent(),
+                Value<double> fatPer100 = const Value.absent(),
+                required double defaultAmount,
+                Value<MealQuantityUnit> unit = const Value.absent(),
+                Value<bool> isFavorite = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CustomFoodsCompanion.insert(
+                id: id,
+                userId: userId,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                isDeleted: isDeleted,
+                syncStatus: syncStatus,
+                name: name,
+                caloriesPer100: caloriesPer100,
+                proteinPer100: proteinPer100,
+                carbsPer100: carbsPer100,
+                fatPer100: fatPer100,
+                defaultAmount: defaultAmount,
+                unit: unit,
+                isFavorite: isFavorite,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CustomFoodsTable, CustomFood>(table),
+                  BaseReferences<_$AppDatabase, $CustomFoodsTable, CustomFood>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CustomFoodsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CustomFoodsTable,
+      CustomFood,
+      $$CustomFoodsTableFilterComposer,
+      $$CustomFoodsTableOrderingComposer,
+      $$CustomFoodsTableAnnotationComposer,
+      $$CustomFoodsTableCreateCompanionBuilder,
+      $$CustomFoodsTableUpdateCompanionBuilder,
+      (
+        CustomFood,
+        BaseReferences<_$AppDatabase, $CustomFoodsTable, CustomFood>,
+      ),
+      CustomFood,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -11612,4 +14278,8 @@ class $AppDatabaseManager {
       $$SetLogsTableTableManager(_db, _db.setLogs);
   $$WeeklyPlansTableTableManager get weeklyPlans =>
       $$WeeklyPlansTableTableManager(_db, _db.weeklyPlans);
+  $$PlannedMealsTableTableManager get plannedMeals =>
+      $$PlannedMealsTableTableManager(_db, _db.plannedMeals);
+  $$CustomFoodsTableTableManager get customFoods =>
+      $$CustomFoodsTableTableManager(_db, _db.customFoods);
 }

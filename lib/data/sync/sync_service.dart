@@ -7,9 +7,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/errors/app_exception.dart';
 import '../local/app_database.dart';
 import '../models/body_metric_model.dart';
+import '../models/custom_food_model.dart';
 import '../models/habit_completion_model.dart';
 import '../models/meal_model.dart';
 import '../models/mood_entry_model.dart';
+import '../models/planned_meal_model.dart';
 import '../models/set_log_model.dart';
 import '../models/sleep_log_model.dart';
 import '../models/weekly_plan_model.dart';
@@ -18,10 +20,12 @@ import '../models/water_log_model.dart';
 import '../models/workout_exercise_model.dart';
 import '../models/workout_model.dart';
 import '../remote/firestore_body_metric_source.dart';
+import '../remote/firestore_custom_food_source.dart';
 import '../remote/firestore_goals_source.dart';
 import '../remote/firestore_habit_completion_source.dart';
 import '../remote/firestore_meal_source.dart';
 import '../remote/firestore_mood_entry_source.dart';
+import '../remote/firestore_planned_meal_source.dart';
 import '../remote/firestore_set_log_source.dart';
 import '../remote/firestore_sleep_log_source.dart';
 import '../remote/firestore_weekly_plan_source.dart';
@@ -87,6 +91,8 @@ class SyncService {
     this.bodyMetricSource,
     this.setLogSource,
     this.weeklyPlanSource,
+    this.plannedMealSource,
+    this.customFoodSource,
     required this._currentUserId,
     this._prefs,
     Connectivity? connectivity,
@@ -110,6 +116,8 @@ class SyncService {
   final FirestoreBodyMetricSource? bodyMetricSource;
   final FirestoreSetLogSource? setLogSource;
   final FirestoreWeeklyPlanSource? weeklyPlanSource;
+  final FirestorePlannedMealSource? plannedMealSource;
+  final FirestoreCustomFoodSource? customFoodSource;
   final String? Function() _currentUserId;
   final SharedPreferences? _prefs;
   final Connectivity _connectivity;
@@ -179,6 +187,8 @@ class SyncService {
       _db.bodyMetricsDao.getUnsynced(userId).then((r) => r.length),
       _db.setLogsDao.getUnsynced(userId).then((r) => r.length),
       _db.weeklyPlanDao.getUnsynced(userId).then((r) => r.length),
+      _db.plannedMealsDao.getPendingSync(userId).then((r) => r.length),
+      _db.customFoodsDao.getPendingSync(userId).then((r) => r.length),
     ]);
 
     final total = counts.fold<int>(0, (sum, c) => sum + c);
@@ -338,6 +348,26 @@ class SyncService {
         upsertRemote: weeklyPlanSource!.upsert,
         markSynced: _db.weeklyPlanDao.markSynced,
         markFailed: _db.weeklyPlanDao.markFailed,
+      );
+    }
+    if (plannedMealSource != null) {
+      await _pushTable<PlannedMeal>(
+        fetchUnsynced: () => _db.plannedMealsDao.getPendingSync(userId),
+        idOf: (row) => row.id,
+        toMap: (row) => PlannedMealModel.fromDrift(row).toMap(),
+        upsertRemote: plannedMealSource!.upsert,
+        markSynced: _db.plannedMealsDao.markSynced,
+        markFailed: _db.plannedMealsDao.markFailed,
+      );
+    }
+    if (customFoodSource != null) {
+      await _pushTable<CustomFood>(
+        fetchUnsynced: () => _db.customFoodsDao.getPendingSync(userId),
+        idOf: (row) => row.id,
+        toMap: (row) => CustomFoodModel.fromDrift(row).toMap(),
+        upsertRemote: customFoodSource!.upsert,
+        markSynced: _db.customFoodsDao.markSynced,
+        markFailed: _db.customFoodsDao.markFailed,
       );
     }
   }
@@ -518,6 +548,30 @@ class SyncService {
         getLocalById: _db.weeklyPlanDao.getById,
         localUpdatedAt: (row) => row.updatedAt,
         upsertLocal: _db.weeklyPlanDao.upsertDay,
+      );
+    }
+    if (plannedMealSource != null) {
+      await _pullCollection<PlannedMeal, PlannedMealsCompanion>(
+        fetchChanged: () => plannedMealSource!.fetchChangedSince(userId, since),
+        fromMap: (map) => PlannedMealModel.fromMap(map),
+        idOf: (m) => m.id,
+        updatedAtOf: (m) => m.updatedAt,
+        toCompanion: (m) => (m as PlannedMealModel).toDrift(),
+        getLocalById: _db.plannedMealsDao.getById,
+        localUpdatedAt: (row) => row.updatedAt,
+        upsertLocal: _db.plannedMealsDao.upsertFromRemote,
+      );
+    }
+    if (customFoodSource != null) {
+      await _pullCollection<CustomFood, CustomFoodsCompanion>(
+        fetchChanged: () => customFoodSource!.fetchChangedSince(userId, since),
+        fromMap: (map) => CustomFoodModel.fromMap(map),
+        idOf: (m) => m.id,
+        updatedAtOf: (m) => m.updatedAt,
+        toCompanion: (m) => (m as CustomFoodModel).toDrift(),
+        getLocalById: _db.customFoodsDao.getById,
+        localUpdatedAt: (row) => row.updatedAt,
+        upsertLocal: _db.customFoodsDao.upsertFromRemote,
       );
     }
   }

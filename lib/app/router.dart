@@ -9,6 +9,7 @@ import '../presentation/gallery/component_gallery_screen.dart';
 import '../presentation/habits/habits_screen.dart';
 import '../presentation/mood/mood_screen.dart';
 import '../presentation/nutrition/meal_form_screen.dart';
+import '../presentation/nutrition/meal_planner_screen.dart';
 import '../presentation/nutrition/nutrition_screen.dart';
 import '../presentation/onboarding/onboarding_screen.dart';
 import '../presentation/profile/profile_screen.dart';
@@ -183,6 +184,36 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideUpPage(
           state: state,
           child: MealFormScreen(mealId: state.pathParameters['id']),
+        ),
+      ),
+      GoRoute(
+        path: '/food/plan',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: const MealPlannerScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/food/plan/new',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: MealFormScreen(
+            isPlanMode: true,
+            initialDate: state.extra as DateTime?,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/food/plan/:id/edit',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: MealFormScreen(
+            isPlanMode: true,
+            mealId: state.pathParameters['id'],
+          ),
         ),
       ),
       GoRoute(

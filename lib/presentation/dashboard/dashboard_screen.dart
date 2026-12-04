@@ -291,6 +291,18 @@ class _CaloriesCard extends StatelessWidget {
               color: colors.onSurfaceVariant,
             ),
           ),
+          if (state.nextPlannedMeal != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Next: ${state.nextPlannedMeal!.name}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(4),

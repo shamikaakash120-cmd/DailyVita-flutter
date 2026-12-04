@@ -23,6 +23,12 @@ enum MealType {
   snack,
 }
 
+/// Lifecycle status of a [PlannedMeal].
+enum PlannedMealStatus {
+  planned,
+  logged,
+}
+
 /// Offline-first sync columns included on every local table.
 mixin SyncColumns on Table {
   TextColumn get id => text()();
@@ -138,4 +144,34 @@ class SetLogs extends Table with SyncColumns {
 class WeeklyPlans extends Table with SyncColumns {
   IntColumn get dayOfWeek => integer()();
   TextColumn get routineId => text().nullable()();
+}
+
+/// Planned meals for a specific date and meal slot.
+class PlannedMeals extends Table with SyncColumns {
+  DateTimeColumn get plannedDate => dateTime()();
+  TextColumn get mealType => textEnum<MealType>()();
+  TextColumn get name => text()();
+  RealColumn get quantityAmount => real().nullable()();
+  TextColumn get quantityUnit => textEnum<MealQuantityUnit>().nullable()();
+  IntColumn get calories => integer()();
+  RealColumn get proteinG => real().withDefault(const Constant(0))();
+  RealColumn get carbsG => real().withDefault(const Constant(0))();
+  RealColumn get fatG => real().withDefault(const Constant(0))();
+  TextColumn get status => textEnum<PlannedMealStatus>()
+      .withDefault(Constant(PlannedMealStatus.planned.name))();
+  TextColumn get loggedMealId => text().nullable()();
+}
+
+/// User-defined custom foods with per-100 g/ml (or per serving) nutrition
+/// and favorite flag for quick meal logging & planning.
+class CustomFoods extends Table with SyncColumns {
+  TextColumn get name => text()();
+  RealColumn get caloriesPer100 => real()();
+  RealColumn get proteinPer100 => real().withDefault(const Constant(0))();
+  RealColumn get carbsPer100 => real().withDefault(const Constant(0))();
+  RealColumn get fatPer100 => real().withDefault(const Constant(0))();
+  RealColumn get defaultAmount => real()();
+  TextColumn get unit => textEnum<MealQuantityUnit>()
+      .withDefault(Constant(MealQuantityUnit.g.name))();
+  BoolColumn get isFavorite => boolean().withDefault(const Constant(false))();
 }

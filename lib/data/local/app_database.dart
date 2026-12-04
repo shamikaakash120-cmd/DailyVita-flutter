@@ -11,9 +11,11 @@ import '../../domain/exercise_type.dart';
 import '../../domain/goal_calculator.dart';
 import '../../domain/meal_nutrition_scaler.dart';
 import 'daos/body_metrics_dao.dart';
+import 'daos/custom_foods_dao.dart';
 import 'daos/habits_dao.dart';
 import 'daos/meals_dao.dart';
 import 'daos/mood_entries_dao.dart';
+import 'daos/planned_meals_dao.dart';
 import 'daos/set_logs_dao.dart';
 import 'daos/sleep_logs_dao.dart';
 import 'daos/user_goals_dao.dart';
@@ -38,6 +40,8 @@ part 'app_database.g.dart';
     BodyMetrics,
     SetLogs,
     WeeklyPlans,
+    PlannedMeals,
+    CustomFoods,
   ],
   daos: [
     WorkoutDao,
@@ -50,13 +54,15 @@ part 'app_database.g.dart';
     BodyMetricsDao,
     SetLogsDao,
     WeeklyPlanDao,
+    PlannedMealsDao,
+    CustomFoodsDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -96,6 +102,10 @@ class AppDatabase extends _$AppDatabase {
       if (from < 6) {
         await m.addColumn(workouts, workouts.isRoutine);
         await m.createTable(weeklyPlans);
+      }
+      if (from < 7) {
+        await m.createTable(plannedMeals);
+        await m.createTable(customFoods);
       }
     },
   );

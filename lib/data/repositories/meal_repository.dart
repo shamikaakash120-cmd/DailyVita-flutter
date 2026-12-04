@@ -35,6 +35,91 @@ class MealRepository {
     );
   }
 
+  Future<List<Meal>> getMealsForDay(String userId, DateTime day) {
+    return watchMealsForDay(userId, day).first;
+  }
+
+  /// Logs a copy of [meal] using [loggedAt] (defaults to now).
+  Future<Result<String>> repeatMeal(Meal meal, {DateTime? loggedAt}) {
+    return addMeal(
+      userId: meal.userId,
+      name: meal.name,
+      mealType: meal.mealType,
+      calories: meal.calories,
+      proteinG: meal.proteinG,
+      carbsG: meal.carbsG,
+      fatG: meal.fatG,
+      quantityAmount: meal.quantityAmount,
+      quantityUnit: meal.quantityUnit,
+      notes: meal.notes,
+      loggedAt: loggedAt ?? DateTime.now(),
+    );
+  }
+
+  /// Copies all [sourceMeals] onto [targetDay] and returns the created meal IDs
+  /// so callers can support Undo.
+  Future<Result<List<String>>> copyMealsToDay({
+    required String userId,
+    required List<Meal> sourceMeals,
+    required DateTime targetDay,
+  }) async {
+    if (sourceMeals.isEmpty) {
+      return Failure(const ValidationException('No meals found to copy.'));
+    }
+
+    final now = DateTime.now();
+    return guardLocalWrite(
+      write: () async {
+        final createdIds = <String>[];
+        for (final meal in sourceMeals) {
+          final id = _uuid.v4();
+          final targetLoggedAt = DateTime(
+            targetDay.year,
+            targetDay.month,
+            targetDay.day,
+            meal.loggedAt.hour,
+            meal.loggedAt.minute,
+          );
+          await _mealsDao.insertMeal(
+            MealsCompanion.insert(
+              id: id,
+              userId: userId,
+              name: meal.name,
+              mealType: meal.mealType,
+              calories: meal.calories,
+              proteinG: Value(meal.proteinG),
+              carbsG: Value(meal.carbsG),
+              fatG: Value(meal.fatG),
+              quantityAmount: Value(meal.quantityAmount),
+              quantityUnit: Value(meal.quantityUnit),
+              notes: Value(meal.notes),
+              loggedAt: targetLoggedAt,
+              createdAt: now,
+              updatedAt: now,
+              syncStatus: const Value(SyncStatus.pending),
+            ),
+          );
+          createdIds.add(id);
+        }
+        return createdIds;
+      },
+      onSyncTrigger: _onSyncRequested,
+      errorMessage: 'Unable to copy meals locally.',
+    );
+  }
+
+  Future<Result<void>> deleteMeals(List<String> mealIds) {
+    return guardLocalWrite(
+      write: () async {
+        for (final id in mealIds) {
+          await _mealsDao.softDeleteMeal(id);
+        }
+      },
+      onSyncTrigger: _onSyncRequested,
+      errorMessage: 'Unable to undo copied meals.',
+    );
+  }
+
   Future<Meal?> getMealById(String mealId) {
     return _mealsDao.getById(mealId);
   }

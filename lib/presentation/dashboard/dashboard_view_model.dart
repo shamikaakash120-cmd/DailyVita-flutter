@@ -6,6 +6,7 @@ import '../../core/errors/result.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/local/app_database.dart';
 import '../../domain/entities/mood_level.dart';
+import '../../domain/meal_planner_calculator.dart';
 import '../../domain/services/wellness_score_service.dart';
 import '../../domain/weekly_plan_resolver.dart';
 import '../../providers/app_providers.dart';
@@ -29,6 +30,7 @@ class DashboardState {
     required this.todayWorkout,
     required this.latestWorkout,
     this.todayPlan,
+    this.nextPlannedMeal,
     required this.hasAnyData,
   });
 
@@ -47,6 +49,7 @@ class DashboardState {
   final Workout? todayWorkout;
   final Workout? latestWorkout;
   final TodayPlanResolution? todayPlan;
+  final PlannedMeal? nextPlannedMeal;
   final bool hasAnyData;
 }
 
@@ -89,6 +92,7 @@ class DashboardViewModel {
     required String? displayName,
     required DateTime now,
     TodayPlanResolution? todayPlan,
+    PlannedMeal? nextPlannedMeal,
     WellnessScoreService scoreService = const WellnessScoreService(),
   }) {
     final caloriesConsumed = meals.fold<int>(0, (sum, m) => sum + m.calories);
@@ -131,6 +135,7 @@ class DashboardViewModel {
       todayWorkout: todayWorkout,
       latestWorkout: latestWorkout,
       todayPlan: todayPlan,
+      nextPlannedMeal: nextPlannedMeal,
       hasAnyData: hasAnyData,
     );
   }
@@ -148,6 +153,9 @@ final StreamProvider<DashboardState> dashboardStateProvider =
       ref.watch(weeklyPlanStreamProvider).value ?? const <WeeklyPlan>[];
   final routines =
       ref.watch(routinesStreamProvider).value ?? const <Workout>[];
+  final todayPlanned =
+      ref.watch(todayPlannedMealsStreamProvider).value ?? const <PlannedMeal>[];
+  final nextPlannedMeal = MealPlannerCalculator.nextUnloggedMeal(todayPlanned);
 
   if (userId == null) {
     return Stream<DashboardState>.value(
@@ -219,6 +227,7 @@ final StreamProvider<DashboardState> dashboardStateProvider =
           routines: routines,
           loggedWorkouts: workouts,
         ),
+        nextPlannedMeal: nextPlannedMeal,
         scoreService: scoreService,
       );
     },

@@ -176,6 +176,52 @@ service cloud.firestore {
           && (!('routineId' in data) || data.routineId == null || (data.routineId is string && data.routineId.size() > 0));
     }
 
+    function isValidPlannedMeal(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.plannedDate is timestamp
+          && data.mealType in ['breakfast', 'lunch', 'dinner', 'snack']
+          && data.name is string
+          && data.name.size() >= 2
+          && data.name.size() <= 60
+          && data.calories is int
+          && data.calories >= 0
+          && data.calories <= 5000
+          && data.proteinG is number
+          && data.proteinG >= 0
+          && data.carbsG is number
+          && data.carbsG >= 0
+          && data.fatG is number
+          && data.fatG >= 0
+          && (!('quantityAmount' in data) || data.quantityAmount == null || (data.quantityAmount is number && data.quantityAmount > 0 && data.quantityAmount <= 5000))
+          && (!('quantityUnit' in data) || data.quantityUnit == null || data.quantityUnit in ['g', 'ml', 'serving'])
+          && data.status in ['planned', 'logged']
+          && (!('loggedMealId' in data) || data.loggedMealId == null || (data.loggedMealId is string && data.loggedMealId.size() > 0));
+    }
+
+    function isValidCustomFood(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.name is string
+          && data.name.size() >= 2
+          && data.name.size() <= 60
+          && data.caloriesPer100 is number
+          && data.caloriesPer100 >= 0
+          && data.caloriesPer100 <= 1000
+          && data.proteinPer100 is number
+          && data.proteinPer100 >= 0
+          && data.proteinPer100 <= 1000
+          && data.carbsPer100 is number
+          && data.carbsPer100 >= 0
+          && data.carbsPer100 <= 1000
+          && data.fatPer100 is number
+          && data.fatPer100 >= 0
+          && data.fatPer100 <= 1000
+          && data.defaultAmount is number
+          && data.defaultAmount > 0
+          && data.defaultAmount <= 5000
+          && data.unit in ['g', 'ml', 'serving']
+          && data.isFavorite is bool;
+    }
+
     match /users/{uid} {
       allow read, write: if isOwner(uid);
 
@@ -242,6 +288,18 @@ service cloud.firestore {
       match /weeklyPlans/{docId} {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid) && isValidWeeklyPlan(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /plannedMeals/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidPlannedMeal(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /customFoods/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidCustomFood(request.resource.data, uid);
         allow delete: if false;
       }
     }

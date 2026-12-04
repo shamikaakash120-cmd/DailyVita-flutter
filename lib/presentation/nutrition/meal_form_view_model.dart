@@ -15,10 +15,12 @@ class MealFormArgs {
   const MealFormArgs({
     this.mealId,
     this.initialDate,
+    this.isPlanMode = false,
   });
 
   final String? mealId;
   final DateTime? initialDate;
+  final bool isPlanMode;
 
   @override
   bool operator ==(Object other) =>
@@ -26,17 +28,20 @@ class MealFormArgs {
       other is MealFormArgs &&
           runtimeType == other.runtimeType &&
           mealId == other.mealId &&
-          initialDate == other.initialDate;
+          initialDate == other.initialDate &&
+          isPlanMode == other.isPlanMode;
 
   @override
-  int get hashCode => Object.hash(mealId, initialDate);
+  int get hashCode => Object.hash(mealId, initialDate, isPlanMode);
 }
 
-/// Immutable form state for adding or editing a meal.
+/// Immutable form state for adding or editing a meal (or planned meal).
 class MealFormState {
   const MealFormState({
     this.mealId,
     this.existingMeal,
+    this.existingPlannedMeal,
+    this.isPlanMode = false,
     this.isLoading = false,
     this.isSaving = false,
     this.isDeleting = false,
@@ -62,6 +67,8 @@ class MealFormState {
 
   final String? mealId;
   final Meal? existingMeal;
+  final PlannedMeal? existingPlannedMeal;
+  final bool isPlanMode;
   final bool isLoading;
   final bool isSaving;
   final bool isDeleting;
@@ -101,6 +108,7 @@ class MealFormState {
 
   MealFormState copyWith({
     Meal? existingMeal,
+    PlannedMeal? existingPlannedMeal,
     bool? isLoading,
     bool? isSaving,
     bool? isDeleting,
@@ -127,6 +135,8 @@ class MealFormState {
     return MealFormState(
       mealId: mealId,
       existingMeal: existingMeal ?? this.existingMeal,
+      existingPlannedMeal: existingPlannedMeal ?? this.existingPlannedMeal,
+      isPlanMode: isPlanMode,
       isLoading: isLoading ?? this.isLoading,
       isSaving: isSaving ?? this.isSaving,
       isDeleting: isDeleting ?? this.isDeleting,
@@ -179,10 +189,12 @@ class MealFormNotifier extends Notifier<MealFormState> {
       now.hour,
       now.minute,
     );
-    final safeLoggedAt = initialLoggedAt.isAfter(now) ? now : initialLoggedAt;
+    final safeLoggedAt =
+        !args.isPlanMode && initialLoggedAt.isAfter(now) ? now : initialLoggedAt;
 
     final initial = MealFormState(
       mealId: args.mealId,
+      isPlanMode: args.isPlanMode,
       isLoading: args.mealId != null,
       mealType: defaultMealTypeForTime(now),
       loggedAt: safeLoggedAt,
@@ -199,6 +211,37 @@ class MealFormNotifier extends Notifier<MealFormState> {
     final id = args.mealId;
     if (id == null) return;
     try {
+      if (args.isPlanMode) {
+        final planned =
+            await ref.read(plannedMealRepositoryProvider).getById(id);
+        if (planned == null) {
+          state = state.copyWith(
+            isLoading: false,
+            loadError: 'Planned meal not found.',
+          );
+          return;
+        }
+        state = state.copyWith(
+          isLoading: false,
+          existingPlannedMeal: planned,
+          name: planned.name,
+          mealType: planned.mealType,
+          quantityAmountText: planned.quantityAmount != null
+              ? MealNutritionScaler.formatQuantityNumber(
+                  planned.quantityAmount!,
+                )
+              : '',
+          quantityUnit: planned.quantityUnit ?? MealQuantityUnit.g,
+          entryMode: MealNutritionEntryMode.total,
+          caloriesText: '${planned.calories}',
+          proteinText: _formatMacro(planned.proteinG),
+          carbsText: _formatMacro(planned.carbsG),
+          fatText: _formatMacro(planned.fatG),
+          loggedAt: planned.plannedDate,
+        );
+        return;
+      }
+
       final meal = await ref.read(mealRepositoryProvider).getMealById(id);
       if (meal == null) {
         state = state.copyWith(isLoading: false, loadError: 'Meal not found.');
@@ -491,41 +534,76 @@ class MealFormNotifier extends Notifier<MealFormState> {
     final unit = amount != null ? state.quantityUnit : null;
 
     state = state.copyWith(isSaving: true);
-    final repo = ref.read(mealRepositoryProvider);
-
     final Result<String> result;
-    if (state.existingMeal != null) {
-      final updateResult = await repo.updateMeal(
-        existing: state.existingMeal!,
-        name: state.name,
-        mealType: state.mealType,
-        calories: calories,
-        proteinG: protein,
-        carbsG: carbs,
-        fatG: fat,
-        quantityAmount: amount,
-        quantityUnit: unit,
-        notes: trimmedNotes.isEmpty ? null : trimmedNotes,
-        loggedAt: state.loggedAt,
-      );
-      result = updateResult.when(
-        success: (_) => Success(state.existingMeal!.id),
-        failure: (err) => Failure(err),
-      );
+
+    if (args.isPlanMode) {
+      final planRepo = ref.read(plannedMealRepositoryProvider);
+      if (state.existingPlannedMeal != null) {
+        final updateResult = await planRepo.updatePlannedMeal(
+          existing: state.existingPlannedMeal!,
+          plannedDate: state.loggedAt,
+          mealType: state.mealType,
+          name: state.name,
+          calories: calories,
+          proteinG: protein,
+          carbsG: carbs,
+          fatG: fat,
+          quantityAmount: amount,
+          quantityUnit: unit,
+        );
+        result = updateResult.when(
+          success: (_) => Success(state.existingPlannedMeal!.id),
+          failure: (err) => Failure(err),
+        );
+      } else {
+        result = await planRepo.addPlannedMeal(
+          userId: userId,
+          plannedDate: state.loggedAt,
+          mealType: state.mealType,
+          name: state.name,
+          calories: calories,
+          proteinG: protein,
+          carbsG: carbs,
+          fatG: fat,
+          quantityAmount: amount,
+          quantityUnit: unit,
+        );
+      }
     } else {
-      result = await repo.addMeal(
-        userId: userId,
-        name: state.name,
-        mealType: state.mealType,
-        calories: calories,
-        proteinG: protein,
-        carbsG: carbs,
-        fatG: fat,
-        quantityAmount: amount,
-        quantityUnit: unit,
-        notes: trimmedNotes.isEmpty ? null : trimmedNotes,
-        loggedAt: state.loggedAt,
-      );
+      final repo = ref.read(mealRepositoryProvider);
+      if (state.existingMeal != null) {
+        final updateResult = await repo.updateMeal(
+          existing: state.existingMeal!,
+          name: state.name,
+          mealType: state.mealType,
+          calories: calories,
+          proteinG: protein,
+          carbsG: carbs,
+          fatG: fat,
+          quantityAmount: amount,
+          quantityUnit: unit,
+          notes: trimmedNotes.isEmpty ? null : trimmedNotes,
+          loggedAt: state.loggedAt,
+        );
+        result = updateResult.when(
+          success: (_) => Success(state.existingMeal!.id),
+          failure: (err) => Failure(err),
+        );
+      } else {
+        result = await repo.addMeal(
+          userId: userId,
+          name: state.name,
+          mealType: state.mealType,
+          calories: calories,
+          proteinG: protein,
+          carbsG: carbs,
+          fatG: fat,
+          quantityAmount: amount,
+          quantityUnit: unit,
+          notes: trimmedNotes.isEmpty ? null : trimmedNotes,
+          loggedAt: state.loggedAt,
+        );
+      }
     }
 
     state = state.copyWith(
@@ -535,12 +613,68 @@ class MealFormNotifier extends Notifier<MealFormState> {
     return result;
   }
 
+  /// Saves the current meal inputs as a reusable custom food in My Foods.
+  Future<Result<String>> saveAsCustomFood() async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) {
+      return const Failure(AuthException('Please sign in to save custom food.'));
+    }
+
+    final defaultAmount = state.parsedAmount ?? 100.0;
+    final unit = state.parsedAmount != null
+        ? state.quantityUnit
+        : MealQuantityUnit.serving;
+
+    double calPer100;
+    double pPer100;
+    double cPer100;
+    double fPer100;
+
+    if (state.entryMode == MealNutritionEntryMode.per100) {
+      calPer100 = double.tryParse(state.per100CaloriesText.trim()) ?? 0;
+      pPer100 = double.tryParse(state.per100ProteinText.trim()) ?? 0;
+      cPer100 = double.tryParse(state.per100CarbsText.trim()) ?? 0;
+      fPer100 = double.tryParse(state.per100FatText.trim()) ?? 0;
+    } else {
+      final totalCal = double.tryParse(state.caloriesText.trim()) ?? 0;
+      final totalP = double.tryParse(state.proteinText.trim()) ?? 0;
+      final totalC = double.tryParse(state.carbsText.trim()) ?? 0;
+      final totalF = double.tryParse(state.fatText.trim()) ?? 0;
+      if (unit == MealQuantityUnit.serving) {
+        final factor = defaultAmount > 0 ? defaultAmount : 1.0;
+        calPer100 = totalCal / factor;
+        pPer100 = totalP / factor;
+        cPer100 = totalC / factor;
+        fPer100 = totalF / factor;
+      } else {
+        final factor = defaultAmount > 0 ? (100.0 / defaultAmount) : 1.0;
+        calPer100 = totalCal * factor;
+        pPer100 = totalP * factor;
+        cPer100 = totalC * factor;
+        fPer100 = totalF * factor;
+      }
+    }
+
+    return ref.read(customFoodRepositoryProvider).addCustomFood(
+          userId: userId,
+          name: state.name,
+          caloriesPer100: double.parse(calPer100.toStringAsFixed(1)),
+          proteinPer100: double.parse(pPer100.toStringAsFixed(1)),
+          carbsPer100: double.parse(cPer100.toStringAsFixed(1)),
+          fatPer100: double.parse(fPer100.toStringAsFixed(1)),
+          defaultAmount: defaultAmount,
+          unit: unit,
+        );
+  }
+
   Future<Result<void>> delete() async {
     final id = args.mealId;
     if (id == null) return const Success(null);
 
     state = state.copyWith(isDeleting: true);
-    final result = await ref.read(mealRepositoryProvider).deleteMeal(id);
+    final result = args.isPlanMode
+        ? await ref.read(plannedMealRepositoryProvider).deletePlannedMeal(id)
+        : await ref.read(mealRepositoryProvider).deleteMeal(id);
     state = state.copyWith(
       isDeleting: false,
       isDirty: result.isFailure ? state.isDirty : false,

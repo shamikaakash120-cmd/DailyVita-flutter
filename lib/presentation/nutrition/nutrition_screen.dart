@@ -13,6 +13,7 @@ import '../../core/widgets/vita_loader.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
 import '../../domain/meal_nutrition_scaler.dart';
+import '../../domain/meal_planner_calculator.dart';
 import '../../providers/app_providers.dart';
 import 'nutrition_view_model.dart';
 
@@ -35,6 +36,132 @@ class NutritionScreen extends ConsumerWidget {
     if (picked != null) {
       ref.read(selectedNutritionDateProvider.notifier).setDate(picked);
     }
+  }
+
+  Future<void> _copyYesterday(BuildContext context, WidgetRef ref) async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+
+    final mealRepo = ref.read(mealRepositoryProvider);
+    final yesterday = AppDateUtils.startOfDay(
+      DateTime.now().subtract(const Duration(days: 1)),
+    );
+    final yesterdayMeals = await mealRepo.getMealsForDay(userId, yesterday);
+    if (!context.mounted) return;
+
+    if (yesterdayMeals.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No meals logged yesterday to copy.')),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Copy yesterday’s meals?'),
+        content: Text(
+          'Add ${yesterdayMeals.length} meal(s) from yesterday to today?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Copy'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final res = await mealRepo.copyMealsToDay(
+      userId: userId,
+      sourceMeals: yesterdayMeals,
+      targetDay: DateTime.now(),
+    );
+    if (!context.mounted) return;
+    res.when(
+      success: (createdIds) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Copied ${createdIds.length} meal(s) from yesterday',
+              ),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () => mealRepo.deleteMeals(createdIds),
+              ),
+            ),
+          );
+      },
+      failure: (err) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
+      },
+    );
+  }
+
+  Future<void> _logPlannedMeal(
+    BuildContext context,
+    WidgetRef ref,
+    PlannedMeal meal,
+  ) async {
+    final repo = ref.read(plannedMealRepositoryProvider);
+    final res = await repo.logPlannedMeal(meal);
+    if (!context.mounted) return;
+    res.when(
+      success: (logged) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Logged "${meal.name}"'),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () => repo.undoLogPlannedMeal(logged),
+              ),
+            ),
+          );
+      },
+      failure: (err) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
+      },
+    );
+  }
+
+  Future<void> _repeatMeal(
+    BuildContext context,
+    WidgetRef ref,
+    Meal meal,
+  ) async {
+    final repo = ref.read(mealRepositoryProvider);
+    final res = await repo.repeatMeal(meal);
+    if (!context.mounted) return;
+    res.when(
+      success: (createdId) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Repeated "${meal.name}"'),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () => repo.deleteMeal(createdId),
+              ),
+            ),
+          );
+      },
+      failure: (err) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
+      },
+    );
   }
 
   Future<void> _onDeleteMeal(
@@ -80,6 +207,13 @@ class NutritionScreen extends ConsumerWidget {
     final selectedDate = ref.watch(selectedNutritionDateProvider);
     final dayAsync = ref.watch(nutritionDayProvider);
     final weightUnit = ref.watch(unitsProvider).weightUnit;
+    final todayPlanned =
+        ref.watch(todayPlannedMealsStreamProvider).value ??
+        const <PlannedMeal>[];
+    final isToday = AppDateUtils.isSameDay(selectedDate, DateTime.now());
+    final nextPlanned = isToday
+        ? MealPlannerCalculator.nextUnloggedMeal(todayPlanned)
+        : null;
 
     return Scaffold(
       appBar: const DailyVitaAppBar(title: 'Nutrition'),
@@ -97,13 +231,14 @@ class NutritionScreen extends ConsumerWidget {
       body: Column(
         children: [
           _DateSelectorBar(
-            dateLabel: (dayAsync.value ??
-                    NutritionViewModel.buildState(
-                      selectedDate: selectedDate,
-                      meals: const [],
-                      goals: null,
-                    ))
-                .formattedDateLabel(),
+            dateLabel:
+                (dayAsync.value ??
+                        NutritionViewModel.buildState(
+                          selectedDate: selectedDate,
+                          meals: const [],
+                          goals: null,
+                        ))
+                    .formattedDateLabel(),
             canGoNext: AppDateUtils.startOfDay(selectedDate)
                 .isBefore(AppDateUtils.startOfDay(DateTime.now())),
             onPrevious: () =>
@@ -132,13 +267,41 @@ class NutritionScreen extends ConsumerWidget {
                       state: state,
                       weightUnit: weightUnit,
                     ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => context.push('/food/plan'),
+                          icon: const Icon(
+                            Icons.calendar_view_week_outlined,
+                            size: 18,
+                          ),
+                          label: const Text('Meal plan'),
+                        ),
+                        if (isToday)
+                          OutlinedButton.icon(
+                            onPressed: () => _copyYesterday(context, ref),
+                            icon: const Icon(Icons.copy_all_outlined, size: 18),
+                            label: const Text('Copy yesterday'),
+                          ),
+                      ],
+                    ),
+                    if (nextPlanned != null) ...[
+                      const SizedBox(height: 10),
+                      _NextPlannedMealBanner(
+                        meal: nextPlanned,
+                        onLogIt: () =>
+                            _logPlannedMeal(context, ref, nextPlanned),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     if (state.meals.isEmpty)
                       VitaEmptyState(
                         icon: Icons.restaurant_outlined,
                         title: 'No meals logged yet',
-                        message:
-                            'Log your breakfast, lunch, dinner, or snacks offline.',
+                        message: 'Log your breakfast, lunch, dinner, or snacks offline.',
                         actionLabel: 'Add meal',
                         onAction: () => context.push(
                           '/meals/new',
@@ -154,6 +317,8 @@ class NutritionScreen extends ConsumerWidget {
                             weightUnit: weightUnit,
                             onTapMeal: (meal) =>
                                 context.push('/meals/${meal.id}/edit'),
+                            onRepeatMeal: (meal) =>
+                                _repeatMeal(context, ref, meal),
                             onDeleteMeal: (meal) =>
                                 _onDeleteMeal(context, ref, meal),
                           ),
@@ -395,12 +560,57 @@ class _MacroTotal extends StatelessWidget {
   }
 }
 
+class _NextPlannedMealBanner extends StatelessWidget {
+  const _NextPlannedMealBanner({required this.meal, required this.onLogIt});
+
+  final PlannedMeal meal;
+  final VoidCallback onLogIt;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return VitaCard(
+      child: Row(
+        children: [
+          Icon(Icons.event_available_outlined, color: colors.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Next planned meal',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  '${meal.name} • ${meal.calories} kcal',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonal(onPressed: onLogIt, child: const Text('Log it')),
+        ],
+      ),
+    );
+  }
+}
+
 class _MealTypeSection extends StatelessWidget {
   const _MealTypeSection({
     required this.type,
     required this.meals,
     required this.weightUnit,
     required this.onTapMeal,
+    required this.onRepeatMeal,
     required this.onDeleteMeal,
   });
 
@@ -408,6 +618,7 @@ class _MealTypeSection extends StatelessWidget {
   final List<Meal> meals;
   final WeightUnit weightUnit;
   final ValueChanged<Meal> onTapMeal;
+  final ValueChanged<Meal> onRepeatMeal;
   final ValueChanged<Meal> onDeleteMeal;
 
   String _formatMealTitle(Meal meal) {
@@ -421,11 +632,11 @@ class _MealTypeSection extends StatelessWidget {
   }
 
   String get _sectionTitle => switch (type) {
-        MealType.breakfast => 'Breakfast',
-        MealType.lunch => 'Lunch',
-        MealType.dinner => 'Dinner',
-        MealType.snack => 'Snack',
-      };
+    MealType.breakfast => 'Breakfast',
+    MealType.lunch => 'Lunch',
+    MealType.dinner => 'Dinner',
+    MealType.snack => 'Snack',
+  };
 
   String _formatNum(double value) => value == value.roundToDouble()
       ? '${value.toInt()}'
@@ -465,15 +676,17 @@ class _MealTypeSection extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   decoration: BoxDecoration(
                     color: colors.error,
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.cardRadius),
+                    borderRadius: BorderRadius.circular(
+                      AppConstants.cardRadius,
+                    ),
                   ),
                   child: Icon(Icons.delete_outline, color: colors.onError),
                 ),
                 onDismissed: (_) => onDeleteMeal(meal),
                 child: VitaCard(
                   onTap: () => onTapMeal(meal),
-                  semanticLabel: '$titleText, ${meal.calories} kcal, $macroLine',
+                  semanticLabel:
+                      '$titleText, ${meal.calories} kcal, $macroLine',
                   child: Row(
                     children: [
                       Expanded(
@@ -496,13 +709,18 @@ class _MealTypeSection extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       Text(
                         '${meal.calories} kcal',
                         style: theme.textTheme.labelLarge?.copyWith(
                           color: colors.primary,
                           fontWeight: FontWeight.w700,
                         ),
+                      ),
+                      IconButton(
+                        tooltip: 'Repeat meal',
+                        icon: const Icon(Icons.replay_outlined, size: 20),
+                        onPressed: () => onRepeatMeal(meal),
                       ),
                     ],
                   ),

@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/constants/food_library.dart';
 import '../../../core/widgets/vita_chip.dart';
+import '../../../data/local/app_database.dart';
+import '../../../data/models/custom_food_model.dart';
+import '../../../providers/app_providers.dart';
+import 'my_foods_sheet.dart';
 
-/// Modal bottom sheet for searching and picking foods from [FoodLibrary].
-class FoodPickerSheet extends StatefulWidget {
+/// Modal bottom sheet for searching and picking foods from Favorites, Recent,
+/// My Foods, and [FoodLibrary].
+class FoodPickerSheet extends ConsumerStatefulWidget {
   const FoodPickerSheet({super.key});
 
   @override
-  State<FoodPickerSheet> createState() => _FoodPickerSheetState();
+  ConsumerState<FoodPickerSheet> createState() => _FoodPickerSheetState();
 }
 
-class _FoodPickerSheetState extends State<FoodPickerSheet> {
+class _FoodPickerSheetState extends ConsumerState<FoodPickerSheet> {
   final _searchController = TextEditingController();
   FoodCategory _selectedCategory = FoodCategory.all;
   List<FoodItem> _recentFoods = const [];
@@ -36,19 +42,38 @@ class _FoodPickerSheetState extends State<FoodPickerSheet> {
     super.dispose();
   }
 
+  bool _matchesQuery(String name, String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return name.toLowerCase().contains(q);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final query = _searchController.text;
-    final filtered = FoodLibrary.search(
+    final customFoods =
+        ref.watch(customFoodsStreamProvider).value ?? const <CustomFood>[];
+
+    final filteredCustom = _selectedCategory == FoodCategory.all
+        ? customFoods.where((f) => _matchesQuery(f.name, query)).toList()
+        : const <CustomFood>[];
+    final favoriteCustom = filteredCustom.where((f) => f.isFavorite).toList();
+    final otherCustom = filteredCustom.where((f) => !f.isFavorite).toList();
+
+    final filteredLibrary = FoodLibrary.search(
       query: query,
       category: _selectedCategory,
     );
-    final showRecent =
-        _recentFoods.isNotEmpty &&
+    final showRecent = _recentFoods.isNotEmpty &&
         query.trim().isEmpty &&
         _selectedCategory == FoodCategory.all;
+
+    final hasAnyResults = favoriteCustom.isNotEmpty ||
+        otherCustom.isNotEmpty ||
+        showRecent ||
+        filteredLibrary.isNotEmpty;
 
     return DraggableScrollableSheet(
       expand: false,
@@ -77,11 +102,29 @@ class _FoodPickerSheetState extends State<FoodPickerSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-              Text(
-                'Browse foods',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Browse foods',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        useSafeArea: true,
+                        builder: (_) => const MyFoodsSheet(),
+                      );
+                    },
+                    icon: const Icon(Icons.star_outline_rounded, size: 18),
+                    label: const Text('My Foods'),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               TextField(
@@ -131,7 +174,7 @@ class _FoodPickerSheetState extends State<FoodPickerSheet> {
               ),
               const SizedBox(height: 8),
               Expanded(
-                child: filtered.isEmpty
+                child: !hasAnyResults
                     ? Center(
                         child: Text(
                           'No matching foods found.',
@@ -143,16 +186,28 @@ class _FoodPickerSheetState extends State<FoodPickerSheet> {
                     : ListView(
                         controller: scrollController,
                         children: [
-                          if (showRecent) ...[
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Text(
-                                'Recent',
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: colors.primary,
-                                ),
+                          if (favoriteCustom.isNotEmpty) ...[
+                            _SectionHeader(
+                              title: 'Favorites',
+                              color: colors.primary,
+                            ),
+                            ...favoriteCustom.map(
+                              (cf) => _FoodPickerTile(
+                                item: CustomFoodModel.toFoodItem(cf),
+                                isFavorite: true,
+                                onToggleFavorite: () => ref
+                                    .read(customFoodRepositoryProvider)
+                                    .toggleFavorite(cf),
+                                onTap: () => Navigator.of(context)
+                                    .pop(CustomFoodModel.toFoodItem(cf)),
                               ),
+                            ),
+                            const Divider(height: 20),
+                          ],
+                          if (showRecent) ...[
+                            _SectionHeader(
+                              title: 'Recent',
+                              color: colors.primary,
                             ),
                             ..._recentFoods.map(
                               (item) => _FoodPickerTile(
@@ -161,22 +216,37 @@ class _FoodPickerSheetState extends State<FoodPickerSheet> {
                               ),
                             ),
                             const Divider(height: 20),
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Text(
-                                'All foods',
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
+                          ],
+                          if (otherCustom.isNotEmpty) ...[
+                            _SectionHeader(
+                              title: 'My Foods',
+                              color: colors.primary,
+                            ),
+                            ...otherCustom.map(
+                              (cf) => _FoodPickerTile(
+                                item: CustomFoodModel.toFoodItem(cf),
+                                isFavorite: false,
+                                onToggleFavorite: () => ref
+                                    .read(customFoodRepositoryProvider)
+                                    .toggleFavorite(cf),
+                                onTap: () => Navigator.of(context)
+                                    .pop(CustomFoodModel.toFoodItem(cf)),
+                              ),
+                            ),
+                            const Divider(height: 20),
+                          ],
+                          if (filteredLibrary.isNotEmpty) ...[
+                            if (favoriteCustom.isNotEmpty ||
+                                showRecent ||
+                                otherCustom.isNotEmpty)
+                              const _SectionHeader(title: 'Food Library'),
+                            ...filteredLibrary.map(
+                              (item) => _FoodPickerTile(
+                                item: item,
+                                onTap: () => Navigator.of(context).pop(item),
                               ),
                             ),
                           ],
-                          ...filtered.map(
-                            (item) => _FoodPickerTile(
-                              item: item,
-                              onTap: () => Navigator.of(context).pop(item),
-                            ),
-                          ),
                         ],
                       ),
               ),
@@ -188,14 +258,40 @@ class _FoodPickerSheetState extends State<FoodPickerSheet> {
   }
 }
 
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, this.color});
+
+  final String title;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(
+        title,
+        style: theme.textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
 class _FoodPickerTile extends StatelessWidget {
   const _FoodPickerTile({
     required this.item,
     required this.onTap,
+    this.isFavorite,
+    this.onToggleFavorite,
   });
 
   final FoodItem item;
   final VoidCallback onTap;
+  final bool? isFavorite;
+  final VoidCallback? onToggleFavorite;
 
   @override
   Widget build(BuildContext context) {
@@ -224,9 +320,24 @@ class _FoodPickerTile extends StatelessWidget {
             color: colors.onSurfaceVariant,
           ),
         ),
-        trailing: Icon(
-          Icons.add_circle_outline,
-          color: colors.primary,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isFavorite != null && onToggleFavorite != null)
+              IconButton(
+                tooltip:
+                    isFavorite! ? 'Remove favorite' : 'Mark favorite',
+                onPressed: onToggleFavorite,
+                icon: Icon(
+                  isFavorite! ? Icons.star_rounded : Icons.star_outline_rounded,
+                  color: isFavorite! ? colors.primary : colors.onSurfaceVariant,
+                ),
+              ),
+            Icon(
+              Icons.add_circle_outline,
+              color: colors.primary,
+            ),
+          ],
         ),
       ),
     );

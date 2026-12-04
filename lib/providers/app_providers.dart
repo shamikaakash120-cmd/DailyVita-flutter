@@ -8,9 +8,11 @@ import '../core/services/notification_service.dart';
 import '../core/utils/units_formatter.dart';
 import '../data/local/app_database.dart';
 import '../data/local/daos/body_metrics_dao.dart';
+import '../data/local/daos/custom_foods_dao.dart';
 import '../data/local/daos/habits_dao.dart';
 import '../data/local/daos/meals_dao.dart';
 import '../data/local/daos/mood_entries_dao.dart';
+import '../data/local/daos/planned_meals_dao.dart';
 import '../data/local/daos/set_logs_dao.dart';
 import '../data/local/daos/sleep_logs_dao.dart';
 import '../data/local/daos/user_goals_dao.dart';
@@ -18,10 +20,12 @@ import '../data/local/daos/water_logs_dao.dart';
 import '../data/local/daos/weekly_plan_dao.dart';
 import '../data/local/daos/workout_dao.dart';
 import '../data/remote/firestore_body_metric_source.dart';
+import '../data/remote/firestore_custom_food_source.dart';
 import '../data/remote/firestore_goals_source.dart';
 import '../data/remote/firestore_habit_completion_source.dart';
 import '../data/remote/firestore_meal_source.dart';
 import '../data/remote/firestore_mood_entry_source.dart';
+import '../data/remote/firestore_planned_meal_source.dart';
 import '../data/remote/firestore_set_log_source.dart';
 import '../data/remote/firestore_sleep_log_source.dart';
 import '../data/remote/firestore_water_log_source.dart';
@@ -31,12 +35,14 @@ import '../data/remote/firestore_workout_source.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/badge_repository.dart';
 import '../data/repositories/body_metrics_repository.dart';
+import '../data/repositories/custom_food_repository.dart';
 import '../data/repositories/goals_repository.dart';
 import '../data/repositories/habit_repository.dart';
 import '../data/repositories/hydration_repository.dart';
 import '../data/repositories/meal_repository.dart';
 import '../data/repositories/mood_repository.dart';
 import '../data/repositories/plan_repository.dart';
+import '../data/repositories/planned_meal_repository.dart';
 import '../data/repositories/routine_repository.dart';
 import '../data/repositories/sleep_repository.dart';
 import '../data/repositories/workout_repository.dart';
@@ -88,6 +94,12 @@ final setLogsDaoProvider = Provider<SetLogsDao>(
 );
 final weeklyPlanDaoProvider = Provider<WeeklyPlanDao>(
   (ref) => ref.watch(appDatabaseProvider).weeklyPlanDao,
+);
+final plannedMealsDaoProvider = Provider<PlannedMealsDao>(
+  (ref) => ref.watch(appDatabaseProvider).plannedMealsDao,
+);
+final customFoodsDaoProvider = Provider<CustomFoodsDao>(
+  (ref) => ref.watch(appDatabaseProvider).customFoodsDao,
 );
 
 // ---------------------------------------------------------------------------
@@ -156,6 +168,12 @@ final firestoreSetLogSourceProvider = Provider<FirestoreSetLogSource>(
 final firestoreWeeklyPlanSourceProvider = Provider<FirestoreWeeklyPlanSource>(
   (ref) => FirestoreWeeklyPlanSource(ref.watch(firestoreProvider)),
 );
+final firestorePlannedMealSourceProvider = Provider<FirestorePlannedMealSource>(
+  (ref) => FirestorePlannedMealSource(ref.watch(firestoreProvider)),
+);
+final firestoreCustomFoodSourceProvider = Provider<FirestoreCustomFoodSource>(
+  (ref) => FirestoreCustomFoodSource(ref.watch(firestoreProvider)),
+);
 
 // ---------------------------------------------------------------------------
 // SyncState & SyncService
@@ -186,6 +204,8 @@ final Provider<SyncService> syncServiceProvider = Provider<SyncService>((ref) {
     bodyMetricSource: ref.watch(firestoreBodyMetricSourceProvider),
     setLogSource: ref.watch(firestoreSetLogSourceProvider),
     weeklyPlanSource: ref.watch(firestoreWeeklyPlanSourceProvider),
+    plannedMealSource: ref.watch(firestorePlannedMealSourceProvider),
+    customFoodSource: ref.watch(firestoreCustomFoodSourceProvider),
     currentUserId: () => ref.read(currentUserIdProvider),
     prefs: ref.watch(sharedPreferencesProvider),
     onStateChanged: (next) {
@@ -275,6 +295,40 @@ final Provider<PlanRepository> planRepositoryProvider =
         ref.watch(weeklyPlanDaoProvider),
         onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
       );
+    });
+
+final Provider<PlannedMealRepository> plannedMealRepositoryProvider =
+    Provider<PlannedMealRepository>((ref) {
+      return PlannedMealRepository(
+        ref.watch(appDatabaseProvider),
+        ref.watch(plannedMealsDaoProvider),
+        ref.watch(mealsDaoProvider),
+        onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+      );
+    });
+
+final Provider<CustomFoodRepository> customFoodRepositoryProvider =
+    Provider<CustomFoodRepository>((ref) {
+      return CustomFoodRepository(
+        ref.watch(customFoodsDaoProvider),
+        onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+      );
+    });
+
+final StreamProvider<List<CustomFood>> customFoodsStreamProvider =
+    StreamProvider<List<CustomFood>>((ref) {
+      final userId = ref.watch(currentUserIdProvider);
+      if (userId == null) return Stream<List<CustomFood>>.value(const []);
+      return ref.watch(customFoodRepositoryProvider).watchCustomFoods(userId);
+    });
+
+final StreamProvider<List<PlannedMeal>> todayPlannedMealsStreamProvider =
+    StreamProvider<List<PlannedMeal>>((ref) {
+      final userId = ref.watch(currentUserIdProvider);
+      if (userId == null) return Stream<List<PlannedMeal>>.value(const []);
+      return ref
+          .watch(plannedMealRepositoryProvider)
+          .watchPlannedMealsForDay(userId, DateTime.now());
     });
 
 final Provider<BadgeRepository> badgeRepositoryProvider =
