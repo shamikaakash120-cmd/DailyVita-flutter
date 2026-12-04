@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/services/notification_service.dart';
 import '../core/utils/units_formatter.dart';
 import '../data/local/app_database.dart';
+import '../data/local/daos/body_metrics_dao.dart';
 import '../data/local/daos/habits_dao.dart';
 import '../data/local/daos/meals_dao.dart';
 import '../data/local/daos/mood_entries_dao.dart';
@@ -14,6 +15,7 @@ import '../data/local/daos/sleep_logs_dao.dart';
 import '../data/local/daos/user_goals_dao.dart';
 import '../data/local/daos/water_logs_dao.dart';
 import '../data/local/daos/workout_dao.dart';
+import '../data/remote/firestore_body_metric_source.dart';
 import '../data/remote/firestore_goals_source.dart';
 import '../data/remote/firestore_habit_completion_source.dart';
 import '../data/remote/firestore_meal_source.dart';
@@ -24,6 +26,7 @@ import '../data/remote/firestore_workout_exercise_source.dart';
 import '../data/remote/firestore_workout_source.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/badge_repository.dart';
+import '../data/repositories/body_metrics_repository.dart';
 import '../data/repositories/goals_repository.dart';
 import '../data/repositories/habit_repository.dart';
 import '../data/repositories/hydration_repository.dart';
@@ -69,6 +72,9 @@ final habitsDaoProvider = Provider<HabitsDao>(
 );
 final userGoalsDaoProvider = Provider<UserGoalsDao>(
   (ref) => ref.watch(appDatabaseProvider).userGoalsDao,
+);
+final bodyMetricsDaoProvider = Provider<BodyMetricsDao>(
+  (ref) => ref.watch(appDatabaseProvider).bodyMetricsDao,
 );
 
 // ---------------------------------------------------------------------------
@@ -128,6 +134,9 @@ final firestoreHabitCompletionSourceProvider =
 final firestoreGoalsSourceProvider = Provider<FirestoreGoalsSource>(
   (ref) => FirestoreGoalsSource(ref.watch(firestoreProvider)),
 );
+final firestoreBodyMetricSourceProvider = Provider<FirestoreBodyMetricSource>(
+  (ref) => FirestoreBodyMetricSource(ref.watch(firestoreProvider)),
+);
 
 // ---------------------------------------------------------------------------
 // SyncState & SyncService
@@ -155,6 +164,7 @@ final Provider<SyncService> syncServiceProvider = Provider<SyncService>((ref) {
     moodSource: ref.watch(firestoreMoodEntrySourceProvider),
     habitSource: ref.watch(firestoreHabitCompletionSourceProvider),
     goalsSource: ref.watch(firestoreGoalsSourceProvider),
+    bodyMetricSource: ref.watch(firestoreBodyMetricSourceProvider),
     currentUserId: () => ref.read(currentUserIdProvider),
     prefs: ref.watch(sharedPreferencesProvider),
     onStateChanged: (next) {
@@ -216,6 +226,14 @@ final Provider<GoalsRepository> goalsRepositoryProvider =
     Provider<GoalsRepository>((ref) {
   return GoalsRepository(
     ref.watch(userGoalsDaoProvider),
+    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+  );
+});
+
+final Provider<BodyMetricsRepository> bodyMetricsRepositoryProvider =
+    Provider<BodyMetricsRepository>((ref) {
+  return BodyMetricsRepository(
+    ref.watch(bodyMetricsDaoProvider),
     onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
   );
 });

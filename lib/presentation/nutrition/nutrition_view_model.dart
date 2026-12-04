@@ -7,6 +7,7 @@ import '../../core/errors/result.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
+import '../../domain/goal_calculator.dart';
 import '../../domain/meal_nutrition_scaler.dart';
 import '../../providers/app_providers.dart';
 
@@ -53,6 +54,9 @@ class NutritionDayState {
     required this.totalProteinG,
     required this.totalCarbsG,
     required this.totalFatG,
+    this.proteinGoalG = 125,
+    this.carbsGoalG = 250,
+    this.fatGoalG = 56,
     this.totalFoodGrams = 0.0,
   });
 
@@ -67,6 +71,9 @@ class NutritionDayState {
   final double totalProteinG;
   final double totalCarbsG;
   final double totalFatG;
+  final int proteinGoalG;
+  final int carbsGoalG;
+  final int fatGoalG;
   final double totalFoodGrams;
 
   bool isNextDayEnabled({DateTime? now}) {
@@ -120,6 +127,7 @@ class NutritionViewModel {
     final over = totalCalories > calorieGoal ? totalCalories - calorieGoal : 0;
     final isOver110 =
         calorieGoal > 0 && totalCalories > (calorieGoal * 1.1);
+    final defaultMacros = GoalCalculator.defaultMacrosForCalories(calorieGoal);
 
     return NutritionDayState(
       selectedDate: AppDateUtils.startOfDay(selectedDate),
@@ -133,6 +141,9 @@ class NutritionViewModel {
       totalProteinG: totalProteinG,
       totalCarbsG: totalCarbsG,
       totalFatG: totalFatG,
+      proteinGoalG: goals?.proteinGoalG ?? defaultMacros.proteinG,
+      carbsGoalG: goals?.carbsGoalG ?? defaultMacros.carbsG,
+      fatGoalG: goals?.fatGoalG ?? defaultMacros.fatG,
       totalFoodGrams: totalFoodGrams,
     );
   }

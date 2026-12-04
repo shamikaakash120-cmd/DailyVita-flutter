@@ -1,4 +1,6 @@
+import '../../domain/goal_calculator.dart';
 import '../../domain/meal_nutrition_scaler.dart';
+import '../utils/units_formatter.dart';
 
 /// Reusable pure form validators enforcing clean input across DailyVita forms.
 class FormValidators {
@@ -332,6 +334,66 @@ class FormValidators {
     final parsed = double.tryParse(value.trim());
     if (parsed == null || parsed < 0 || parsed > 100) {
       return '$label per 100 must be between 0 and 100 g';
+    }
+    return null;
+  }
+
+  static String? birthYear(String? value, {int? currentYear}) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Birth year is required';
+    }
+    final parsed = int.tryParse(value.trim());
+    final nowYear = currentYear ?? DateTime.now().year;
+    if (parsed == null) {
+      return 'Enter a valid 4-digit year';
+    }
+    final age = nowYear - parsed;
+    if (age < GoalCalculator.minAge || age > GoalCalculator.maxAge) {
+      return 'Age must be between ${GoalCalculator.minAge} and ${GoalCalculator.maxAge}';
+    }
+    return null;
+  }
+
+  static String? heightCm(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Height is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null ||
+        parsed < GoalCalculator.minHeightCm ||
+        parsed > GoalCalculator.maxHeightCm) {
+      return 'Height must be between 100 and 250 cm';
+    }
+    return null;
+  }
+
+  static String? requiredBodyWeight(String? value, WeightUnit unit) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Weight is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null) {
+      return 'Enter a valid weight';
+    }
+    final kg = UnitsFormatter.displayToKg(parsed, unit);
+    if (kg < GoalCalculator.minWeightKg || kg > GoalCalculator.maxWeightKg) {
+      if (unit == WeightUnit.kg) {
+        return 'Weight must be between 30 and 300 kg';
+      }
+      final minLb = UnitsFormatter.kgToDisplay(GoalCalculator.minWeightKg, unit);
+      final maxLb = UnitsFormatter.kgToDisplay(GoalCalculator.maxWeightKg, unit);
+      return 'Weight must be between $minLb and $maxLb lb';
+    }
+    return null;
+  }
+
+  static String? macroGoalG(String? value, {required String label}) {
+    if (value == null || value.trim().isEmpty) {
+      return '$label goal is required';
+    }
+    final parsed = int.tryParse(value.trim());
+    if (parsed == null || parsed < 0 || parsed > 1000) {
+      return '$label goal must be between 0 and 1000 g';
     }
     return null;
   }

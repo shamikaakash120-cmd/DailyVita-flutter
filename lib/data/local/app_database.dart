@@ -8,7 +8,9 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/constants/app_constants.dart';
 import '../../domain/entities/sync_metadata.dart';
 import '../../domain/exercise_type.dart';
+import '../../domain/goal_calculator.dart';
 import '../../domain/meal_nutrition_scaler.dart';
+import 'daos/body_metrics_dao.dart';
 import 'daos/habits_dao.dart';
 import 'daos/meals_dao.dart';
 import 'daos/mood_entries_dao.dart';
@@ -31,6 +33,7 @@ part 'app_database.g.dart';
     MoodEntries,
     HabitCompletions,
     UserGoals,
+    BodyMetrics,
   ],
   daos: [
     WorkoutDao,
@@ -40,39 +43,49 @@ part 'app_database.g.dart';
     MoodEntriesDao,
     HabitsDao,
     UserGoalsDao,
+    BodyMetricsDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) => m.createAll(),
-        onUpgrade: (m, from, to) async {
-          if (from < 2) {
-            await m.addColumn(workoutExercises, workoutExercises.exerciseType);
-            await m.addColumn(workoutExercises, workoutExercises.distanceKm);
-            await m.addColumn(workoutExercises, workoutExercises.durationMin);
-            await m.addColumn(workoutExercises, workoutExercises.holdSeconds);
-            await m.addColumn(
-              workoutExercises,
-              workoutExercises.addedWeightKg,
-            );
-            await m.addColumn(userGoals, userGoals.bodyWeightKg);
-            await customStatement(
-              "UPDATE workout_exercises SET exercise_type = 'strength' "
-              "WHERE exercise_type IS NULL OR exercise_type = ''",
-            );
-          }
-          if (from < 3) {
-            await m.addColumn(meals, meals.quantityAmount);
-            await m.addColumn(meals, meals.quantityUnit);
-          }
-        },
-      );
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.addColumn(workoutExercises, workoutExercises.exerciseType);
+        await m.addColumn(workoutExercises, workoutExercises.distanceKm);
+        await m.addColumn(workoutExercises, workoutExercises.durationMin);
+        await m.addColumn(workoutExercises, workoutExercises.holdSeconds);
+        await m.addColumn(workoutExercises, workoutExercises.addedWeightKg);
+        await m.addColumn(userGoals, userGoals.bodyWeightKg);
+        await customStatement(
+          "UPDATE workout_exercises SET exercise_type = 'strength' "
+          "WHERE exercise_type IS NULL OR exercise_type = ''",
+        );
+      }
+      if (from < 3) {
+        await m.addColumn(meals, meals.quantityAmount);
+        await m.addColumn(meals, meals.quantityUnit);
+      }
+      if (from < 4) {
+        await m.addColumn(userGoals, userGoals.proteinGoalG);
+        await m.addColumn(userGoals, userGoals.carbsGoalG);
+        await m.addColumn(userGoals, userGoals.fatGoalG);
+        await m.addColumn(userGoals, userGoals.sex);
+        await m.addColumn(userGoals, userGoals.birthYear);
+        await m.addColumn(userGoals, userGoals.heightCm);
+        await m.addColumn(userGoals, userGoals.activityLevel);
+        await m.addColumn(userGoals, userGoals.goalType);
+        await m.addColumn(userGoals, userGoals.onboardingDone);
+        await m.createTable(bodyMetrics);
+      }
+    },
+  );
 }
 
 LazyDatabase _openConnection() {

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/errors/app_exception.dart';
 import '../local/app_database.dart';
+import '../models/body_metric_model.dart';
 import '../models/habit_completion_model.dart';
 import '../models/meal_model.dart';
 import '../models/mood_entry_model.dart';
@@ -14,6 +15,7 @@ import '../models/user_goal_model.dart';
 import '../models/water_log_model.dart';
 import '../models/workout_exercise_model.dart';
 import '../models/workout_model.dart';
+import '../remote/firestore_body_metric_source.dart';
 import '../remote/firestore_goals_source.dart';
 import '../remote/firestore_habit_completion_source.dart';
 import '../remote/firestore_meal_source.dart';
@@ -78,6 +80,7 @@ class SyncService {
     required this._moodSource,
     required this._habitSource,
     required this._goalsSource,
+    this.bodyMetricSource,
     required this._currentUserId,
     this._prefs,
     Connectivity? connectivity,
@@ -98,6 +101,7 @@ class SyncService {
   final FirestoreMoodEntrySource _moodSource;
   final FirestoreHabitCompletionSource _habitSource;
   final FirestoreGoalsSource _goalsSource;
+  final FirestoreBodyMetricSource? bodyMetricSource;
   final String? Function() _currentUserId;
   final SharedPreferences? _prefs;
   final Connectivity _connectivity;
@@ -164,6 +168,7 @@ class SyncService {
       _db.moodEntriesDao.getUnsynced(userId).then((r) => r.length),
       _db.habitsDao.getUnsynced(userId).then((r) => r.length),
       _db.userGoalsDao.getUnsynced(userId).then((r) => r.length),
+      _db.bodyMetricsDao.getUnsynced(userId).then((r) => r.length),
     ]);
 
     final total = counts.fold<int>(0, (sum, c) => sum + c);
@@ -295,6 +300,16 @@ class SyncService {
       markSynced: _db.userGoalsDao.markSynced,
       markFailed: _db.userGoalsDao.markFailed,
     );
+    if (bodyMetricSource != null) {
+      await _pushTable<BodyMetric>(
+        fetchUnsynced: () => _db.bodyMetricsDao.getUnsynced(userId),
+        idOf: (row) => row.id,
+        toMap: (row) => BodyMetricModel.fromDrift(row).toMap(),
+        upsertRemote: bodyMetricSource!.upsert,
+        markSynced: _db.bodyMetricsDao.markSynced,
+        markFailed: _db.bodyMetricsDao.markFailed,
+      );
+    }
   }
 
   Future<void> _pushTable<T>({
@@ -439,6 +454,18 @@ class SyncService {
       localUpdatedAt: (row) => row.updatedAt,
       upsertLocal: _db.userGoalsDao.updateUserGoal,
     );
+    if (bodyMetricSource != null) {
+      await _pullCollection<BodyMetric, BodyMetricsCompanion>(
+        fetchChanged: () => bodyMetricSource!.fetchChangedSince(userId, since),
+        fromMap: (map) => BodyMetricModel.fromMap(map),
+        idOf: (m) => m.id,
+        updatedAtOf: (m) => m.updatedAt,
+        toCompanion: (m) => (m as BodyMetricModel).toDrift(),
+        getLocalById: _db.bodyMetricsDao.getById,
+        localUpdatedAt: (row) => row.updatedAt,
+        upsertLocal: _db.bodyMetricsDao.upsertBodyMetric,
+      );
+    }
   }
 
   Future<void> _pullCollection<Row, Companion extends UpdateCompanion<Row>>({

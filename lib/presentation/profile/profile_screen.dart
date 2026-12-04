@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/services/notification_service.dart';
@@ -406,6 +408,145 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       );
   }
 
+  String _formatWeightChange(ProfileState state) {
+    if (state.weightEntryCount == 0) {
+      return 'Log your weight to track progress over time.';
+    }
+    if (state.weightEntryCount == 1 || state.weightDeltaKg == null) {
+      return 'First weight entry recorded.';
+    }
+    final delta = state.weightDeltaKg!;
+    if (delta == 0) {
+      return 'No change since first entry';
+    }
+    final absFormatted = UnitsFormatter.formatWeight(
+      delta.abs(),
+      state.units.weightUnit,
+    );
+    final sign = delta > 0 ? '+' : '-';
+    return '$sign$absFormatted since first entry';
+  }
+
+  Future<void> _openLogWeightSheet(ProfileState state) async {
+    final formKey = GlobalKey<FormState>();
+    final unit = state.units.weightUnit;
+    final initialDisplay = state.bodyWeightKg != null
+        ? UnitsFormatter.kgToDisplay(state.bodyWeightKg!, unit)
+        : null;
+    final controller = TextEditingController(
+      text: initialDisplay == null
+          ? ''
+          : (initialDisplay == initialDisplay.roundToDouble()
+              ? '${initialDisplay.toInt()}'
+              : initialDisplay.toStringAsFixed(1)),
+    );
+    var selectedDate = DateTime.now();
+    var submitted = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+          final dateLabel = DateFormat('EEE, d MMM yyyy').format(selectedDate);
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppConstants.pagePadding,
+                16,
+                AppConstants.pagePadding,
+                16 + bottomInset,
+              ),
+              child: Form(
+                key: formKey,
+                autovalidateMode: submitted
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Log weight',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 12),
+                    VitaTextField(
+                      label: 'Weight (${unit.label})',
+                      controller: controller,
+                      hintText: unit == WeightUnit.kg ? 'e.g. 70.5' : 'e.g. 155',
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      validator: (v) =>
+                          FormValidators.requiredBodyWeight(v, unit),
+                    ),
+                    const SizedBox(height: 12),
+                    VitaCard(
+                      onTap: () async {
+                        final now = DateTime.now();
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate:
+                              selectedDate.isAfter(now) ? now : selectedDate,
+                          firstDate: DateTime(2020),
+                          lastDate: now,
+                        );
+                        if (picked != null) {
+                          setSheetState(() => selectedDate = picked);
+                        }
+                      },
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 20,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(dateLabel)),
+                          const Icon(Icons.edit_outlined, size: 18),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    VitaButton(
+                      label: 'Save weight',
+                      onPressed: () async {
+                        if (!submitted) {
+                          setSheetState(() => submitted = true);
+                        }
+                        if (!(formKey.currentState?.validate() ?? false)) {
+                          return;
+                        }
+                        final parsed = double.parse(controller.text.trim());
+                        final kg = UnitsFormatter.displayToKg(parsed, unit);
+                        final res = await ref
+                            .read(profileActionsProvider)
+                            .logWeight(weightKg: kg, loggedAt: selectedDate);
+                        if (!sheetContext.mounted) return;
+                        Navigator.of(sheetContext).pop();
+                        if (!mounted) return;
+                        res.when(
+                          success: (_) => _showSnackBar('Weight logged'),
+                          failure: (e) =>
+                              _showSnackBar(e.message, isError: true),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    controller.dispose();
+  }
+
   String _formatTimeOfDay(BuildContext context, ReminderTime time) {
     return MaterialLocalizations.of(context)
         .formatTimeOfDay(TimeOfDay(hour: time.hour, minute: time.minute));
@@ -570,6 +711,89 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             state.units.weightUnit,
                           ),
                     onTap: () => _openBodyWeightSheet(state),
+                  ),
+                  const Divider(height: 1),
+                  _GoalRow(
+                    icon: Icons.calculate_outlined,
+                    label: 'Smart goals',
+                    value: 'Recalculate my goals',
+                    onTap: () => context.push('/onboarding', extra: true),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Body',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            VitaCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Current weight',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            state.bodyWeightKg == null
+                                ? 'Not logged'
+                                : UnitsFormatter.formatWeight(
+                                    state.bodyWeightKg!,
+                                    state.units.weightUnit,
+                                  ),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (state.bmi != null && state.bmiCategory != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.primaryContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'BMI ${state.bmi!.toStringAsFixed(1)} • ${state.bmiCategory}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: colors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _formatWeightChange(state),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  VitaButton(
+                    label: 'Log weight',
+                    icon: Icons.add_outlined,
+                    variant: VitaButtonVariant.outlined,
+                    onPressed: () => _openLogWeightSheet(state),
                   ),
                 ],
               ),

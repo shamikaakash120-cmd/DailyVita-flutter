@@ -6,9 +6,11 @@ import '../../core/utils/date_utils.dart';
 import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
 import '../../domain/exercise_type.dart';
+import '../../domain/goal_calculator.dart';
 import '../../domain/services/badge_service.dart';
 import '../../domain/services/wellness_score_service.dart';
 import '../../providers/app_providers.dart';
+import '../profile/profile_view_model.dart';
 
 /// Time range filter for Progress charts and summary cards.
 enum ProgressRange {
@@ -118,6 +120,8 @@ class ProgressState {
     required this.badges,
     required this.newlyUnlockedBadges,
     required this.hasAnyData,
+    this.weightEntries = const [],
+    this.goalType,
   });
 
   final ProgressRange range;
@@ -135,6 +139,8 @@ class ProgressState {
   final List<BadgeProgress> badges;
   final List<BadgeProgress> newlyUnlockedBadges;
   final bool hasAnyData;
+  final List<BodyMetric> weightEntries;
+  final GoalType? goalType;
 }
 
 class ProgressRangeNotifier extends Notifier<ProgressRange> {
@@ -299,6 +305,7 @@ class ProgressViewModel {
     required List<WorkoutExercise> exercises,
     required List<MoodEntry> moods,
     required UserGoal? goals,
+    List<BodyMetric> bodyMetrics = const [],
     required DateTime now,
     Map<String, DateTime> unlockedDates = const <String, DateTime>{},
     WellnessScoreService scoreService = const WellnessScoreService(),
@@ -503,6 +510,12 @@ class ProgressViewModel {
       unlockedDates.keys.toSet(),
     );
 
+    final activeWeightEntries = bodyMetrics.where((b) {
+      if (b.isDeleted) return false;
+      final d = AppDateUtils.startOfDay(b.loggedAt);
+      return !d.isBefore(rangeStart) && !d.isAfter(rangeEnd);
+    }).toList()..sort((a, b) => a.loggedAt.compareTo(b.loggedAt));
+
     return ProgressState(
       range: range,
       metric: metric,
@@ -518,7 +531,9 @@ class ProgressViewModel {
       calorieGoal: calorieGoal,
       badges: badges,
       newlyUnlockedBadges: newlyUnlocked,
-      hasAnyData: hasAnyData,
+      hasAnyData: hasAnyData || activeWeightEntries.isNotEmpty,
+      weightEntries: activeWeightEntries,
+      goalType: goals?.goalType,
     );
   }
 }
@@ -550,6 +565,8 @@ final StreamProvider<ProgressState> progressStateProvider =
       final badgeRepo = ref.watch(badgeRepositoryProvider);
       final scoreService = ref.watch(wellnessScoreServiceProvider);
       final badgeService = ref.watch(badgeServiceProvider);
+      final bodyMetrics =
+          ref.watch(profileBodyMetricsProvider).value ?? const <BodyMetric>[];
 
       return _combineSeven<
         List<Meal>,
@@ -579,6 +596,7 @@ final StreamProvider<ProgressState> progressStateProvider =
             exercises: exercises,
             moods: moods,
             goals: goals,
+            bodyMetrics: bodyMetrics,
             now: DateTime.now(),
             unlockedDates: badgeRepo.getUnlockedBadges(userId),
             scoreService: scoreService,

@@ -131,7 +131,24 @@ service cloud.firestore {
           && data.sleepGoal is number
           && data.sleepGoal > 0
           && data.sleepGoal <= 24
-          && (!('bodyWeightKg' in data) || data.bodyWeightKg == null || (data.bodyWeightKg is number && data.bodyWeightKg >= 30 && data.bodyWeightKg <= 300));
+          && (!('bodyWeightKg' in data) || data.bodyWeightKg == null || (data.bodyWeightKg is number && data.bodyWeightKg >= 30 && data.bodyWeightKg <= 300))
+          && (!('proteinGoalG' in data) || data.proteinGoalG == null || (data.proteinGoalG is int && data.proteinGoalG >= 0 && data.proteinGoalG <= 1000))
+          && (!('carbsGoalG' in data) || data.carbsGoalG == null || (data.carbsGoalG is int && data.carbsGoalG >= 0 && data.carbsGoalG <= 1500))
+          && (!('fatGoalG' in data) || data.fatGoalG == null || (data.fatGoalG is int && data.fatGoalG >= 0 && data.fatGoalG <= 1000))
+          && (!('sex' in data) || data.sex == null || data.sex in ['male', 'female', 'other'])
+          && (!('birthYear' in data) || data.birthYear == null || (data.birthYear is int && data.birthYear >= 1900 && data.birthYear <= 2025))
+          && (!('heightCm' in data) || data.heightCm == null || (data.heightCm is number && data.heightCm >= 100 && data.heightCm <= 250))
+          && (!('activityLevel' in data) || data.activityLevel == null || data.activityLevel in ['sedentary', 'light', 'moderate', 'active'])
+          && (!('goalType' in data) || data.goalType == null || data.goalType in ['lose', 'maintain', 'gain'])
+          && (!('onboardingDone' in data) || data.onboardingDone is bool);
+    }
+
+    function isValidBodyMetric(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.weightKg is number
+          && data.weightKg >= 30
+          && data.weightKg <= 300
+          && data.loggedAt is timestamp;
     }
 
     match /users/{uid} {
@@ -182,6 +199,12 @@ service cloud.firestore {
       match /settings/goals {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid) && isValidUserGoals(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /bodyMetrics/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidBodyMetric(request.resource.data, uid);
         allow delete: if false;
       }
     }

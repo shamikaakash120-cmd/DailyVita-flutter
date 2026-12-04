@@ -1,6 +1,8 @@
 import 'package:daily_vita/app/app.dart';
+import 'package:daily_vita/data/local/app_database.dart';
 import 'package:daily_vita/data/repositories/auth_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
+import 'package:daily_vita/domain/entities/sync_metadata.dart';
 import 'package:daily_vita/domain/services/wellness_score_service.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
 import 'package:daily_vita/presentation/habits/habits_view_model.dart';
@@ -96,7 +98,25 @@ void main() {
             ),
           ),
         ),
-        profileGoalsProvider.overrideWith((_) => Stream.value(null)),
+        profileGoalsProvider.overrideWith(
+          (_) => Stream.value(
+            UserGoal(
+              id: 'g-nav-1',
+              userId: 'u-nav-1',
+              calorieGoal: 2000,
+              waterGoal: 8,
+              sleepGoal: 8.0,
+              onboardingDone: true,
+              createdAt: DateTime(2026, 12, 2),
+              updatedAt: DateTime(2026, 12, 2),
+              isDeleted: false,
+              syncStatus: SyncStatus.synced,
+            ),
+          ),
+        ),
+        profileBodyMetricsProvider.overrideWith(
+          (_) => Stream.value(const <BodyMetric>[]),
+        ),
         dashboardStateProvider.overrideWith(
           (_) => Stream.value(
             DashboardViewModel.buildState(

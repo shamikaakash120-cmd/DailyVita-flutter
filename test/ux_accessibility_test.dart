@@ -73,6 +73,8 @@ void main() {
         goalsRepositoryProvider.overrideWithValue(mockGoals),
         syncServiceProvider.overrideWithValue(mockSync),
         notificationServiceProvider.overrideWithValue(mockNotifications),
+        profileBodyMetricsProvider
+            .overrideWith((_) => Stream.value(const <BodyMetric>[])),
         streakProvider.overrideWith(
           (_) => Stream.value(const StreakResult(currentStreak: 3, bestStreak: 5)),
         ),

@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../domain/entities/sync_metadata.dart';
 import '../../domain/exercise_type.dart';
+import '../../domain/goal_calculator.dart';
 import '../../domain/meal_nutrition_scaler.dart';
 
 /// Supported workout categories.
@@ -99,4 +100,19 @@ class UserGoals extends Table with SyncColumns {
   IntColumn get waterGoal => integer()();
   RealColumn get sleepGoal => real()();
   RealColumn get bodyWeightKg => real().nullable()();
+  IntColumn get proteinGoalG => integer().nullable()();
+  IntColumn get carbsGoalG => integer().nullable()();
+  IntColumn get fatGoalG => integer().nullable()();
+  TextColumn get sex => textEnum<UserSex>().nullable()();
+  IntColumn get birthYear => integer().nullable()();
+  RealColumn get heightCm => real().nullable()();
+  TextColumn get activityLevel => textEnum<ActivityLevel>().nullable()();
+  TextColumn get goalType => textEnum<GoalType>().nullable()();
+  BoolColumn get onboardingDone =>
+      boolean().withDefault(const Constant(false))();
+}
+
+class BodyMetrics extends Table with SyncColumns {
+  RealColumn get weightKg => real()();
+  DateTimeColumn get loggedAt => dateTime()();
 }

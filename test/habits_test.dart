@@ -206,6 +206,7 @@ void main() {
           calorieGoal: 2000,
           waterGoal: 8,
           sleepGoal: 8,
+          onboardingDone: true,
           createdAt: now,
           updatedAt: now,
           syncStatus: SyncStatus.pending,

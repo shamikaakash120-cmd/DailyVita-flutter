@@ -15,6 +15,7 @@ import '../dashboard/widgets/staggered_reveal.dart';
 import 'progress_view_model.dart';
 import 'widgets/badges_card.dart';
 import 'widgets/metric_trend_chart.dart';
+import 'widgets/weight_trend_chart.dart';
 import 'widgets/wellness_score_chart.dart';
 
 /// Progress tab for wellness trends, personal bests, and achievement badges.
@@ -139,6 +140,15 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                     calorieGoal: state.calorieGoal,
                     onMetricChanged: (m) =>
                         ref.read(progressMetricProvider.notifier).setMetric(m),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                StaggeredReveal(
+                  index: 2,
+                  child: WeightTrendChartCard(
+                    entries: state.weightEntries,
+                    weightUnit: weightUnit,
+                    goalType: state.goalType,
                   ),
                 ),
                 const SizedBox(height: 12),

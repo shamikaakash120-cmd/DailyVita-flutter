@@ -8,6 +8,7 @@ import 'package:daily_vita/data/repositories/auth_repository.dart';
 import 'package:daily_vita/data/repositories/goals_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
 import 'package:daily_vita/presentation/profile/profile_screen.dart';
+import 'package:daily_vita/presentation/profile/profile_view_model.dart';
 import 'package:daily_vita/presentation/workouts/workout_form_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -131,6 +132,8 @@ void main() {
           goalsRepositoryProvider.overrideWithValue(mockGoals),
           syncServiceProvider.overrideWithValue(mockSync),
           notificationServiceProvider.overrideWithValue(mockNotifications),
+          profileBodyMetricsProvider
+              .overrideWith((_) => Stream.value(const <BodyMetric>[])),
         ],
         child: Consumer(
           builder: (context, ref, _) {

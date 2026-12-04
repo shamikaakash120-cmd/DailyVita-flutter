@@ -10,7 +10,9 @@ import '../presentation/habits/habits_screen.dart';
 import '../presentation/mood/mood_screen.dart';
 import '../presentation/nutrition/meal_form_screen.dart';
 import '../presentation/nutrition/nutrition_screen.dart';
+import '../presentation/onboarding/onboarding_screen.dart';
 import '../presentation/profile/profile_screen.dart';
+import '../presentation/profile/profile_view_model.dart';
 import '../presentation/progress/progress_screen.dart';
 import '../presentation/shell/auth_splash_screen.dart';
 import '../presentation/shell/main_shell.dart';
@@ -30,6 +32,10 @@ class _AuthRouterRefresh extends ChangeNotifier {
   _AuthRouterRefresh(Ref ref) {
     ref.listen<AsyncValue<Object?>>(
       authStateProvider,
+      (_, _) => notifyListeners(),
+    );
+    ref.listen<AsyncValue<Object?>>(
+      profileGoalsProvider,
       (_, _) => notifyListeners(),
     );
   }
@@ -95,8 +101,18 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (!isSignedIn && !isAuthRoute) {
         return '/login';
       }
-      if (isSignedIn && (isAuthRoute || location == '/splash')) {
-        return '/home';
+      if (isSignedIn) {
+        final goalsAsync = ref.read(profileGoalsProvider);
+        if (goalsAsync.isLoading) {
+          return (isAuthRoute || location == '/splash') ? '/splash' : null;
+        }
+        final onboardingDone = goalsAsync.value?.onboardingDone ?? false;
+        if (!onboardingDone && location != '/onboarding') {
+          return '/onboarding';
+        }
+        if (isAuthRoute || location == '/splash') {
+          return onboardingDone ? '/home' : '/onboarding';
+        }
       }
       return null;
     },
@@ -114,6 +130,16 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/register',
         builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _fadePage(
+          state: state,
+          child: OnboardingScreen(
+            isRecalculate: state.extra == true,
+          ),
+        ),
       ),
       GoRoute(
         path: '/profile',

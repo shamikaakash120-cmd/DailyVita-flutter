@@ -303,11 +303,30 @@ class _DailyNutritionSummaryCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _MacroTotal(label: 'Protein', grams: state.totalProteinG),
-              _MacroTotal(label: 'Carbs', grams: state.totalCarbsG),
-              _MacroTotal(label: 'Fat', grams: state.totalFatG),
+              Expanded(
+                child: _MacroTotal(
+                  label: 'Protein',
+                  grams: state.totalProteinG,
+                  goalG: state.proteinGoalG,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MacroTotal(
+                  label: 'Carbs',
+                  grams: state.totalCarbsG,
+                  goalG: state.carbsGoalG,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MacroTotal(
+                  label: 'Fat',
+                  grams: state.totalFatG,
+                  goalG: state.fatGoalG,
+                ),
+              ),
             ],
           ),
           if (state.totalFoodGrams > 0) ...[
@@ -326,18 +345,24 @@ class _DailyNutritionSummaryCard extends StatelessWidget {
 }
 
 class _MacroTotal extends StatelessWidget {
-  const _MacroTotal({required this.label, required this.grams});
+  const _MacroTotal({
+    required this.label,
+    required this.grams,
+    required this.goalG,
+  });
 
   final String label;
   final double grams;
+  final int goalG;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final formatted = grams == grams.roundToDouble()
-        ? '${grams.toInt()} g'
-        : '${grams.toStringAsFixed(1)} g';
+        ? '${grams.toInt()}'
+        : grams.toStringAsFixed(1);
+    final progress = goalG <= 0 ? 0.0 : (grams / goalG).clamp(0.0, 1.0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,9 +375,19 @@ class _MacroTotal extends StatelessWidget {
         ),
         const SizedBox(height: 2),
         Text(
-          formatted,
-          style: theme.textTheme.titleSmall?.copyWith(
+          '$formatted / $goalG g',
+          style: theme.textTheme.labelLarge?.copyWith(
             fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: LinearProgressIndicator(
+            value: progress,
+            minHeight: 5,
+            backgroundColor: colors.primaryContainer,
+            color: colors.primary,
           ),
         ),
       ],

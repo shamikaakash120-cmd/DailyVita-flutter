@@ -13,6 +13,7 @@ import 'package:daily_vita/data/sync/sync_service.dart';
 import 'package:daily_vita/domain/entities/sync_metadata.dart';
 import 'package:daily_vita/domain/exercise_type.dart';
 import 'package:daily_vita/domain/services/badge_service.dart';
+import 'package:daily_vita/presentation/profile/profile_view_model.dart';
 import 'package:daily_vita/presentation/progress/progress_screen.dart';
 import 'package:daily_vita/presentation/progress/progress_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
@@ -318,6 +319,8 @@ void main() {
           goalsRepositoryProvider.overrideWithValue(mockGoals),
           badgeRepositoryProvider.overrideWithValue(mockBadges),
           syncServiceProvider.overrideWithValue(mockSync),
+          profileBodyMetricsProvider
+              .overrideWith((_) => Stream.value(const <BodyMetric>[])),
         ],
         child: MaterialApp(
           theme: AppTheme.light,

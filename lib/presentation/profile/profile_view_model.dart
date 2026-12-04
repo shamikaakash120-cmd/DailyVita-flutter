@@ -7,6 +7,7 @@ import '../../core/services/notification_service.dart';
 import '../../core/utils/units_formatter.dart';
 import '../../data/local/app_database.dart';
 import '../../data/sync/sync_service.dart';
+import '../../domain/goal_calculator.dart';
 import '../../providers/app_providers.dart';
 import '../progress/progress_view_model.dart';
 
@@ -21,6 +22,11 @@ class ProfileState {
     required this.waterGoal,
     required this.sleepGoal,
     this.bodyWeightKg,
+    this.firstWeightKg,
+    this.weightDeltaKg,
+    this.weightEntryCount = 0,
+    this.bmi,
+    this.bmiCategory,
     required this.units,
     required this.themeMode,
     required this.reminders,
@@ -35,6 +41,11 @@ class ProfileState {
   final int waterGoal;
   final double sleepGoal;
   final double? bodyWeightKg;
+  final double? firstWeightKg;
+  final double? weightDeltaKg;
+  final int weightEntryCount;
+  final double? bmi;
+  final String? bmiCategory;
   final UnitsPreference units;
   final ThemeMode themeMode;
   final ReminderSettings reminders;
@@ -43,19 +54,27 @@ class ProfileState {
 
 /// Streams the signed-in user's [UserGoal] from Drift.
 final StreamProvider<UserGoal?> profileGoalsProvider =
-    StreamProvider<UserGoal?>(
-  retry: (_, _) => null,
-  (ref) {
-    final userId = ref.watch(currentUserIdProvider);
-    if (userId == null) return Stream<UserGoal?>.value(null);
-    return ref.watch(goalsRepositoryProvider).watchGoals(userId);
-  },
-);
+    StreamProvider<UserGoal?>(retry: (_, _) => null, (ref) {
+      final userId = ref.watch(currentUserIdProvider);
+      if (userId == null) return Stream<UserGoal?>.value(null);
+      return ref.watch(goalsRepositoryProvider).watchGoals(userId);
+    });
 
-/// Combines user, goals, preferences, reminders, and sync info for [ProfileScreen].
-final Provider<ProfileState> profileStateProvider = Provider<ProfileState>((ref) {
+/// Streams the signed-in user's [BodyMetric] entries ordered oldest-first.
+final StreamProvider<List<BodyMetric>> profileBodyMetricsProvider =
+    StreamProvider<List<BodyMetric>>(retry: (_, _) => null, (ref) {
+      final userId = ref.watch(currentUserIdProvider);
+      if (userId == null) return Stream<List<BodyMetric>>.value(const []);
+      return ref.watch(bodyMetricsRepositoryProvider).watchAll(userId);
+    });
+
+/// Combines user, goals, body metrics, preferences, reminders, and sync info for [ProfileScreen].
+final Provider<ProfileState> profileStateProvider = Provider<ProfileState>((
+  ref,
+) {
   final user = ref.watch(authStateProvider).value;
   final goals = ref.watch(profileGoalsProvider).value;
+  final bodyMetrics = ref.watch(profileBodyMetricsProvider).value ?? const [];
   final units = ref.watch(unitsProvider);
   final themeMode = ref.watch(themeModeProvider);
   final reminders = ref.watch(reminderSettingsProvider);
@@ -63,9 +82,36 @@ final Provider<ProfileState> profileStateProvider = Provider<ProfileState>((ref)
 
   final rawName = user?.displayName?.trim() ?? '';
   final email = user?.email?.trim() ?? '';
-  final displayName =
-      rawName.isNotEmpty ? rawName : (email.isNotEmpty ? email : 'DailyVita User');
+  final displayName = rawName.isNotEmpty
+      ? rawName
+      : (email.isNotEmpty ? email : 'DailyVita User');
   final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'D';
+
+  final latestWeightKg = bodyMetrics.isNotEmpty
+      ? bodyMetrics.last.weightKg
+      : goals?.bodyWeightKg;
+  final firstWeightKg = bodyMetrics.isNotEmpty
+      ? bodyMetrics.first.weightKg
+      : null;
+  final deltaKg =
+      (bodyMetrics.length >= 2 &&
+          latestWeightKg != null &&
+          firstWeightKg != null)
+      ? ((latestWeightKg - firstWeightKg) * 10).round() / 10.0
+      : null;
+
+  double? bmi;
+  String? bmiCategory;
+  if (latestWeightKg != null &&
+      goals?.heightCm != null &&
+      goals!.heightCm! > 0) {
+    final bmiRes = GoalCalculator.computeBmi(
+      weightKg: latestWeightKg,
+      heightCm: goals.heightCm!,
+    );
+    bmi = bmiRes.bmi;
+    bmiCategory = bmiRes.category;
+  }
 
   return ProfileState(
     displayName: displayName,
@@ -75,7 +121,12 @@ final Provider<ProfileState> profileStateProvider = Provider<ProfileState>((ref)
     calorieGoal: goals?.calorieGoal ?? 2000,
     waterGoal: goals?.waterGoal ?? 8,
     sleepGoal: goals?.sleepGoal ?? 8.0,
-    bodyWeightKg: goals?.bodyWeightKg,
+    bodyWeightKg: latestWeightKg,
+    firstWeightKg: firstWeightKg,
+    weightDeltaKg: deltaKg,
+    weightEntryCount: bodyMetrics.length,
+    bmi: bmi,
+    bmiCategory: bmiCategory,
     units: units,
     themeMode: themeMode,
     reminders: reminders,
@@ -89,7 +140,9 @@ class ProfileActions {
   final Ref _ref;
 
   Future<Result<void>> updateDisplayName(String name) async {
-    final result = await _ref.read(authRepositoryProvider).updateDisplayName(name);
+    final result = await _ref
+        .read(authRepositoryProvider)
+        .updateDisplayName(name);
     return result.when(
       success: (_) {
         _ref.invalidate(authStateProvider);
@@ -113,7 +166,9 @@ class ProfileActions {
       );
     }
     final existing = _ref.read(profileGoalsProvider).value;
-    return _ref.read(goalsRepositoryProvider).saveGoals(
+    return _ref
+        .read(goalsRepositoryProvider)
+        .saveGoals(
           userId: userId,
           existing: existing,
           calorieGoal: calorieGoal,
@@ -122,6 +177,38 @@ class ProfileActions {
           bodyWeightKg: bodyWeightKg,
           updateBodyWeight: updateBodyWeight,
         );
+  }
+
+  Future<Result<String>> logWeight({
+    required double weightKg,
+    required DateTime loggedAt,
+  }) async {
+    final userId = _ref.read(currentUserIdProvider);
+    if (userId == null) {
+      return const Failure(
+        AuthException('You need to be signed in to log weight.'),
+      );
+    }
+    final res = await _ref
+        .read(bodyMetricsRepositoryProvider)
+        .logWeight(userId: userId, weightKg: weightKg, loggedAt: loggedAt);
+    if (res.isSuccess) {
+      final existing = _ref.read(profileGoalsProvider).value;
+      if (existing != null) {
+        await _ref
+            .read(goalsRepositoryProvider)
+            .saveGoals(
+              userId: userId,
+              existing: existing,
+              calorieGoal: existing.calorieGoal,
+              waterGoal: existing.waterGoal,
+              sleepGoal: existing.sleepGoal,
+              bodyWeightKg: weightKg,
+              updateBodyWeight: true,
+            );
+      }
+    }
+    return res;
   }
 
   Future<void> setThemeMode(ThemeMode mode) {
@@ -147,10 +234,13 @@ class ProfileActions {
       return true;
     }
 
-    final granted =
-        await _ref.read(notificationServiceProvider).requestPermission();
+    final granted = await _ref
+        .read(notificationServiceProvider)
+        .requestPermission();
     if (!granted) {
-      await _ref.read(reminderSettingsProvider.notifier).updateSettings(
+      await _ref
+          .read(reminderSettingsProvider.notifier)
+          .updateSettings(
             current.copyWith(masterEnabled: false),
             syncNotifications: false,
           );
@@ -181,7 +271,8 @@ class ProfileActions {
       if (syncState.status == SyncStatusPhase.error) {
         return Failure(
           SyncException(
-            syncState.lastError ?? 'Unable to sync right now. Please try again.',
+            syncState.lastError ??
+                'Unable to sync right now. Please try again.',
           ),
         );
       }
