@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/utils/date_utils.dart';
 import '../data/local/app_database.dart';
+import '../domain/insight_service.dart';
 import '../domain/services/wellness_score_service.dart';
 import 'app_providers.dart';
 
@@ -160,6 +161,65 @@ final StreamProvider<StreakResult> streakProvider =
 });
 
 /// Combines six reactive streams without requiring external Rx dependencies.
+/// Streams the 14-day [WeeklySummary] comparing this week with last week.
+final StreamProvider<WeeklySummary> weeklySummaryProvider =
+    StreamProvider<WeeklySummary>((ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  final insightService = ref.watch(insightServiceProvider);
+  final now = DateTime.now();
+
+  if (userId == null) {
+    return Stream<WeeklySummary>.value(
+      insightService.buildFromRaw(
+        now: now,
+        meals: const [],
+        waterLogs: const [],
+        sleepLogs: const [],
+        workouts: const [],
+        moods: const [],
+        goals: null,
+      ),
+    );
+  }
+
+  final today = AppDateUtils.startOfDay(now);
+  final windowStart = today.subtract(const Duration(days: 13));
+  final windowEnd = AppDateUtils.endOfDay(now);
+
+  return _combineSix<
+      List<Meal>,
+      List<WaterLog>,
+      List<SleepLog>,
+      List<Workout>,
+      List<MoodEntry>,
+      UserGoal?,
+      WeeklySummary>(
+    ref.watch(mealsDaoProvider).watchMealsInRange(userId, windowStart, windowEnd),
+    ref
+        .watch(waterLogsDaoProvider)
+        .watchWaterLogsInRange(userId, windowStart, windowEnd),
+    ref
+        .watch(sleepLogsDaoProvider)
+        .watchSleepLogsInRange(userId, windowStart, windowEnd),
+    ref.watch(workoutRepositoryProvider).watchWorkouts(userId),
+    ref
+        .watch(moodEntriesDaoProvider)
+        .watchMoodEntriesInRange(userId, windowStart, windowEnd),
+    ref.watch(goalsRepositoryProvider).watchGoals(userId),
+    (meals, waterLogs, sleepLogs, workouts, moods, goals) {
+      return insightService.buildFromRaw(
+        now: now,
+        meals: meals,
+        waterLogs: waterLogs,
+        sleepLogs: sleepLogs,
+        workouts: workouts,
+        moods: moods,
+        goals: goals,
+      );
+    },
+  );
+});
+
 Stream<R> _combineSix<A, B, C, D, E, F, R>(
   Stream<A> sA,
   Stream<B> sB,

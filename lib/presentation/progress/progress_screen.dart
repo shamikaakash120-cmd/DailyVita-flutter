@@ -9,12 +9,16 @@ import '../../core/widgets/vita_chip.dart';
 import '../../core/widgets/vita_empty_state.dart';
 import '../../core/widgets/vita_error_view.dart';
 import '../../domain/services/badge_service.dart';
+import '../../domain/services/celebration_service.dart';
 import '../../providers/app_providers.dart';
+import '../../providers/wellness_providers.dart';
 import '../dashboard/widgets/dashboard_skeleton.dart';
 import '../dashboard/widgets/staggered_reveal.dart';
+import '../widgets/celebration_overlay.dart';
 import 'progress_view_model.dart';
 import 'widgets/badges_card.dart';
 import 'widgets/metric_trend_chart.dart';
+import 'widgets/weekly_summary_card.dart';
 import 'widgets/weight_trend_chart.dart';
 import 'widgets/wellness_score_chart.dart';
 
@@ -43,6 +47,12 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
     }
 
     try {
+      final shouldCelebrate = await ref
+          .read(celebrationServiceProvider)
+          .consumeIfEligible(CelebrationEvent.newBadge);
+      if (shouldCelebrate && mounted) {
+        CelebrationOverlay.show(context);
+      }
       await ref
           .read(progressActionsProvider)
           .markBadgesAnnounced(pending.map((b) => b.id).toList());
@@ -58,6 +68,7 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
   @override
   Widget build(BuildContext context) {
     final progressAsync = ref.watch(progressStateProvider);
+    final weeklySummary = ref.watch(weeklySummaryProvider).value;
     final units = ref.watch(unitsProvider);
     final weightUnit = units.weightUnit;
     final distanceUnit = units.distanceUnit;
@@ -122,6 +133,10 @@ class _ProgressScreenState extends ConsumerState<ProgressScreen> {
                   }).toList(),
                 ),
                 const SizedBox(height: 12),
+                if (weeklySummary != null) ...[
+                  WeeklySummaryCard(summary: weeklySummary),
+                  const SizedBox(height: 12),
+                ],
                 StaggeredReveal(
                   index: 0,
                   child: WellnessScoreChartCard(

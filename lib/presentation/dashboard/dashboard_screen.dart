@@ -10,9 +10,13 @@ import '../../core/widgets/vita_button.dart';
 import '../../core/widgets/vita_card.dart';
 import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_ring.dart';
+import '../../domain/insight_service.dart';
+import '../../domain/services/celebration_service.dart';
 import '../../domain/weekly_plan_resolver.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/wellness_providers.dart';
+import '../widgets/celebration_overlay.dart';
+import '../widgets/weekly_sparkline.dart';
 import 'dashboard_view_model.dart';
 import 'widgets/dashboard_skeleton.dart';
 import 'widgets/staggered_reveal.dart';
@@ -48,6 +52,24 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
+  void _checkDailyCelebrations(BuildContext context, WidgetRef ref, DashboardState state) {
+    final celebrations = ref.read(celebrationServiceProvider);
+    if (state.breakdown.total >= 80) {
+      celebrations.consumeIfEligible(CelebrationEvent.wellnessScore80).then((ok) {
+        if (ok && context.mounted) {
+          CelebrationOverlay.show(context);
+        }
+      });
+    }
+    if (state.waterGoal > 0 && state.waterGlasses >= state.waterGoal) {
+      celebrations.consumeIfEligible(CelebrationEvent.waterGoalMet).then((ok) {
+        if (ok && context.mounted) {
+          CelebrationOverlay.show(context);
+        }
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateProvider).value;
@@ -57,6 +79,16 @@ class DashboardScreen extends ConsumerWidget {
     );
     final dashboardAsync = ref.watch(dashboardStateProvider);
     final streak = ref.watch(streakProvider).value;
+    final weeklySummary = ref.watch(weeklySummaryProvider).value;
+
+    ref.listen<AsyncValue<DashboardState>>(dashboardStateProvider, (_, next) {
+      final data = next.value;
+      if (data != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (context.mounted) _checkDailyCelebrations(context, ref, data);
+        });
+      }
+    });
 
     return Scaffold(
       appBar: DailyVitaAppBar(
@@ -125,6 +157,15 @@ class DashboardScreen extends ConsumerWidget {
               StaggeredReveal(
                 index: 4,
                 child: _TodayWorkoutCard(state: state),
+              ),
+              if (state.allDailyGoalsMet) ...[
+                const SizedBox(height: 12),
+                const _DayCompleteCard(),
+              ],
+              const SizedBox(height: 12),
+              StaggeredReveal(
+                index: 5,
+                child: _YourWeekCard(summary: weeklySummary),
               ),
             ],
           ),
@@ -627,6 +668,169 @@ class _TodayWorkoutCard extends ConsumerWidget {
             label: buttonLabel,
             icon: buttonIcon,
             onPressed: onPressed,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class _DayCompleteCard extends StatelessWidget {
+  const _DayCompleteCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return VitaCard(
+      child: Row(
+        children: [
+          Icon(Icons.celebration_outlined, color: colors.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'All daily goals complete!',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: colors.primary,
+                  ),
+                ),
+                Text(
+                  'You hit your calories, water, workout, sleep, and mood check-in today.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _YourWeekCard extends StatelessWidget {
+  const _YourWeekCard({required this.summary});
+
+  final WeeklySummary? summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final data = summary;
+
+    if (data == null || !data.hasEnoughData) {
+      return VitaCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Your week',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Log a few days to unlock your weekly summary',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final delta = data.scoreDelta;
+    final IconData deltaIcon;
+    final String deltaText;
+    if (delta == null) {
+      deltaIcon = Icons.timeline_outlined;
+      deltaText = '${data.thisWeek.daysWithData} day(s) logged';
+    } else if (delta > 0) {
+      deltaIcon = Icons.arrow_upward_rounded;
+      deltaText = '+$delta vs last week';
+    } else if (delta < 0) {
+      deltaIcon = Icons.arrow_downward_rounded;
+      deltaText = '$delta vs last week';
+    } else {
+      deltaIcon = Icons.remove_rounded;
+      deltaText = 'Same as last week';
+    }
+
+    return VitaCard(
+      onTap: () => context.push('/weekly-summary'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Your week',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Text(
+                          'Avg ${data.thisWeek.averageScore ?? 0}',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          deltaIcon,
+                          size: 14,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 2),
+                        Flexible(
+                          child: Text(
+                            deltaText,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              WeeklySparkline(scores: data.dailyScoresThisWeek),
+            ],
+          ),
+          if (data.insights.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              data.insights.first,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
+          const SizedBox(height: 4),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => context.push('/weekly-summary'),
+              child: const Text('See all'),
+            ),
           ),
         ],
       ),

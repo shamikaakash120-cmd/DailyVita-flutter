@@ -51,6 +51,13 @@ class DashboardState {
   final TodayPlanResolution? todayPlan;
   final PlannedMeal? nextPlannedMeal;
   final bool hasAnyData;
+
+  bool get allDailyGoalsMet =>
+      breakdown.caloriesScore >= 90 &&
+      breakdown.waterScore >= 100 &&
+      breakdown.workoutScore >= 100 &&
+      breakdown.sleepScore >= 100 &&
+      breakdown.moodScore >= 100;
 }
 
 /// Pure mapper & coordinator for [DashboardScreen].

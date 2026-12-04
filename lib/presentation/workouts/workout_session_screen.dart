@@ -9,8 +9,10 @@ import '../../core/widgets/vita_card.dart';
 import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_loader.dart';
 import '../../domain/exercise_type.dart';
+import '../../domain/services/celebration_service.dart';
 import '../../domain/workout_session_calculator.dart';
 import '../../providers/app_providers.dart';
+import '../widgets/celebration_overlay.dart';
 import 'workout_session_view_model.dart';
 
 /// Active workout session screen (`/workouts/:id/session`).
@@ -109,6 +111,29 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
     final notifier =
         ref.read(workoutSessionProvider(widget.workoutId).notifier);
     final units = ref.watch(unitsProvider);
+
+    ref.listen<WorkoutSessionState>(
+      workoutSessionProvider(widget.workoutId),
+      (prev, next) {
+        final hadPr = prev?.exercises.any(
+              (e) => e.sets.any((s) => s.isPersonalBest),
+            ) ??
+            false;
+        final hasPr = next.exercises.any(
+          (e) => e.sets.any((s) => s.isPersonalBest),
+        );
+        if (!hadPr && hasPr) {
+          ref
+              .read(celebrationServiceProvider)
+              .consumeIfEligible(CelebrationEvent.newPr)
+              .then((ok) {
+            if (ok && context.mounted) {
+              CelebrationOverlay.show(context);
+            }
+          });
+        }
+      },
+    );
 
     return PopScope(
       canPop: false,

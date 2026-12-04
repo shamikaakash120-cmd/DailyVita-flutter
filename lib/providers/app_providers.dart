@@ -47,7 +47,9 @@ import '../data/repositories/routine_repository.dart';
 import '../data/repositories/sleep_repository.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/sync/sync_service.dart';
+import '../domain/insight_service.dart';
 import '../domain/services/badge_service.dart';
+import '../domain/services/celebration_service.dart';
 import '../domain/services/wellness_score_service.dart';
 import '../domain/weekly_plan_resolver.dart';
 
@@ -341,6 +343,24 @@ final Provider<BadgeService> badgeServiceProvider = Provider<BadgeService>((
 ) {
   return const BadgeService();
 });
+
+final Provider<InsightService> insightServiceProvider =
+    Provider<InsightService>((ref) {
+      return InsightService(
+        scoreService: ref.watch(wellnessScoreServiceProvider),
+      );
+    });
+
+final Provider<CelebrationService> celebrationServiceProvider =
+    Provider<CelebrationService>((ref) {
+      SharedPreferences? prefs;
+      try {
+        prefs = ref.watch(sharedPreferencesProvider);
+      } catch (_) {
+        prefs = null;
+      }
+      return CelebrationService(prefs);
+    });
 
 final Provider<AuthRepository> authRepositoryProvider =
     Provider<AuthRepository>((ref) {

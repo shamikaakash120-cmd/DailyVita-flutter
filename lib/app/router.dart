@@ -15,6 +15,7 @@ import '../presentation/onboarding/onboarding_screen.dart';
 import '../presentation/profile/profile_screen.dart';
 import '../presentation/profile/profile_view_model.dart';
 import '../presentation/progress/progress_screen.dart';
+import '../presentation/progress/weekly_summary_screen.dart';
 import '../presentation/shell/auth_splash_screen.dart';
 import '../presentation/shell/main_shell.dart';
 import '../presentation/shell/not_found_screen.dart';
@@ -230,6 +231,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideUpPage(
           state: state,
           child: const ComponentGalleryScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/weekly-summary',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: const WeeklySummaryScreen(),
         ),
       ),
       GoRoute(
