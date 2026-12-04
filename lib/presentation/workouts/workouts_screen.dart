@@ -3,14 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/workout_templates.dart';
 import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_card.dart';
 import '../../core/widgets/vita_chip.dart';
 import '../../core/widgets/vita_empty_state.dart';
 import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_loader.dart';
+import '../../data/local/app_database.dart';
 import '../../data/local/tables.dart';
 import '../../providers/app_providers.dart';
+import 'weekly_plan_screen.dart';
 import 'workout_list_view_model.dart';
 
 /// Train tab displaying searchable, filterable offline-first workouts.
@@ -67,6 +70,58 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
     ref.read(workoutListFilterProvider.notifier).clearFilters();
   }
 
+  Future<void> _renameRoutine(Workout routine) async {
+    final controller = TextEditingController(text: routine.name);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Rename routine'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Routine name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (newName == null || !mounted) return;
+    await ref.read(routineRepositoryProvider).renameRoutine(routine, newName);
+  }
+
+  Future<void> _deleteRoutine(Workout routine) async {
+    final repo = ref.read(routineRepositoryProvider);
+    final res = await repo.deleteRoutine(routine.userId, routine.id);
+    if (!mounted) return;
+    res.when(
+      success: (_) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text('Deleted routine "${routine.name}"'),
+              action: SnackBarAction(
+                label: 'Undo',
+                onPressed: () => repo.restoreRoutine(routine.id),
+              ),
+            ),
+          );
+      },
+      failure: (err) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err.message)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -99,31 +154,54 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Semantics(
-                  textField: true,
-                  label: 'Search workouts',
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (value) => ref
-                        .read(workoutListFilterProvider.notifier)
-                        .setSearchQuery(value),
-                    decoration: InputDecoration(
-                      hintText: 'Search workouts',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: filter.searchQuery.isNotEmpty
-                          ? IconButton(
-                              tooltip: 'Clear search',
-                              icon: const Icon(Icons.close),
-                              onPressed: () {
-                                _searchController.clear();
-                                ref
-                                    .read(workoutListFilterProvider.notifier)
-                                    .setSearchQueryImmediate('');
-                              },
-                            )
-                          : null,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        textField: true,
+                        label: 'Search workouts',
+                        child: TextField(
+                          controller: _searchController,
+                          onChanged: (value) => ref
+                              .read(workoutListFilterProvider.notifier)
+                              .setSearchQuery(value),
+                          decoration: InputDecoration(
+                            hintText: 'Search workouts',
+                            prefixIcon: const Icon(Icons.search),
+                            suffixIcon: filter.searchQuery.isNotEmpty
+                                ? IconButton(
+                                    tooltip: 'Clear search',
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      ref
+                                          .read(
+                                            workoutListFilterProvider.notifier,
+                                          )
+                                          .setSearchQueryImmediate('');
+                                    },
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      onPressed: () => context.push('/workouts/plan'),
+                      icon: const Icon(
+                        Icons.calendar_view_week_outlined,
+                        size: 18,
+                      ),
+                      label: const Text('Plan'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(
+                          AppConstants.minTouchTarget,
+                          AppConstants.minTouchTarget,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 SingleChildScrollView(
@@ -181,6 +259,150 @@ class _WorkoutsScreenState extends ConsumerState<WorkoutsScreen> {
                     ],
                   ),
                 ),
+                if ((ref.watch(routinesStreamProvider).value ?? const [])
+                    .isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'My routines',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 82,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount:
+                          ref.watch(routinesStreamProvider).value!.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (context, idx) {
+                        final routine =
+                            ref.watch(routinesStreamProvider).value![idx];
+                        return SizedBox(
+                          width: 220,
+                          child: VitaCard(
+                            padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: InkWell(
+                                    onTap: () async {
+                                      final repo = ref
+                                          .read(routineRepositoryProvider);
+                                      final ex = await repo.getExercises(
+                                        routine.userId,
+                                        routine.id,
+                                      );
+                                      final res =
+                                          await repo.startWorkoutFromRoutine(
+                                        routine,
+                                        ex,
+                                      );
+                                      if (!context.mounted) return;
+                                      res.when(
+                                        success: (id) => context.push(
+                                          '/workouts/$id/session',
+                                        ),
+                                        failure: (_) {},
+                                      );
+                                    },
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          routine.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.titleSmall
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${routine.durationMin} min • Tap to start',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                            color: colors.primary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                PopupMenuButton<String>(
+                                  tooltip: 'Routine actions',
+                                  onSelected: (action) async {
+                                    final repo =
+                                        ref.read(routineRepositoryProvider);
+                                    if (action == 'rename') {
+                                      await _renameRoutine(routine);
+                                    } else if (action == 'duplicate') {
+                                      final ex = await repo.getExercises(
+                                        routine.userId,
+                                        routine.id,
+                                      );
+                                      await repo.duplicateRoutine(routine, ex);
+                                    } else if (action == 'delete') {
+                                      await _deleteRoutine(routine);
+                                    }
+                                  },
+                                  itemBuilder: (_) => const [
+                                    PopupMenuItem(
+                                      value: 'rename',
+                                      child: Text('Rename'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'duplicate',
+                                      child: Text('Duplicate'),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text('Delete'),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ] else ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 40,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: WorkoutTemplates.all.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, idx) {
+                        final tpl = WorkoutTemplates.all[idx];
+                        return ActionChip(
+                          label: Text(tpl.title),
+                          onPressed: () async {
+                            final uid = ref.read(currentUserIdProvider);
+                            if (uid == null) return;
+                            final res = await ref
+                                .read(routineRepositoryProvider)
+                                .startWorkoutFromTemplate(uid, tpl);
+                            if (!context.mounted) return;
+                            res.when(
+                              success: (id) =>
+                                  context.push('/workouts/$id/session'),
+                              failure: (_) {},
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

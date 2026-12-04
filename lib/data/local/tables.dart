@@ -37,12 +37,15 @@ mixin SyncColumns on Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// Workouts table. Reused for reusable routines via [isRoutine] = true
+/// so routines share the exact same [WorkoutExercises] child structure.
 class Workouts extends Table with SyncColumns {
   TextColumn get name => text()();
   TextColumn get type => textEnum<WorkoutType>()();
   IntColumn get durationMin => integer()();
   TextColumn get notes => text().nullable()();
   DateTimeColumn get performedAt => dateTime()();
+  BoolColumn get isRoutine => boolean().withDefault(const Constant(false))();
 }
 
 class WorkoutExercises extends Table with SyncColumns {
@@ -128,4 +131,11 @@ class SetLogs extends Table with SyncColumns {
   BoolColumn get isPersonalBest =>
       boolean().withDefault(const Constant(false))();
   DateTimeColumn get completedAt => dateTime()();
+}
+
+/// Weekly training plan mapping dayOfWeek (1=Mon..7=Sun) to a routineId
+/// (null routineId represents an intentional rest day).
+class WeeklyPlans extends Table with SyncColumns {
+  IntColumn get dayOfWeek => integer()();
+  TextColumn get routineId => text().nullable()();
 }

@@ -348,6 +348,41 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(state.isEditMode ? 'Edit workout' : 'New workout'),
+          actions: [
+            if (state.isEditMode && state.existingWorkout != null)
+              IconButton(
+                tooltip: 'Save as routine',
+                onPressed: isBusy
+                    ? null
+                    : () async {
+                        final workout = state.existingWorkout!;
+                        final routineRepo =
+                            ref.read(routineRepositoryProvider);
+                        final exercises = await ref
+                            .read(workoutRepositoryProvider)
+                            .getExercisesForWorkout(workout.userId, workout.id);
+                        final res = await routineRepo.saveAsRoutine(
+                          source: workout,
+                          exercises: exercises,
+                        );
+                        if (!context.mounted) return;
+                        res.when(
+                          success: (_) =>
+                              ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Saved as routine')),
+                          ),
+                          failure: (err) =>
+                              ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(err.message),
+                              backgroundColor: colors.error,
+                            ),
+                          ),
+                        );
+                      },
+                icon: const Icon(Icons.bookmark_add_outlined),
+              ),
+          ],
         ),
         body: SafeArea(
           child: state.isLoading

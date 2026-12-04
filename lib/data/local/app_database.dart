@@ -18,6 +18,7 @@ import 'daos/set_logs_dao.dart';
 import 'daos/sleep_logs_dao.dart';
 import 'daos/user_goals_dao.dart';
 import 'daos/water_logs_dao.dart';
+import 'daos/weekly_plan_dao.dart';
 import 'daos/workout_dao.dart';
 import 'tables.dart';
 
@@ -36,6 +37,7 @@ part 'app_database.g.dart';
     UserGoals,
     BodyMetrics,
     SetLogs,
+    WeeklyPlans,
   ],
   daos: [
     WorkoutDao,
@@ -47,13 +49,14 @@ part 'app_database.g.dart';
     UserGoalsDao,
     BodyMetricsDao,
     SetLogsDao,
+    WeeklyPlanDao,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -89,6 +92,10 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 5) {
         await m.createTable(setLogs);
+      }
+      if (from < 6) {
+        await m.addColumn(workouts, workouts.isRoutine);
+        await m.createTable(weeklyPlans);
       }
     },
   );

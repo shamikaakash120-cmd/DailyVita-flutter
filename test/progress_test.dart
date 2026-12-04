@@ -55,6 +55,7 @@ Workout _workout({
     type: WorkoutType.strength,
     durationMin: durationMin,
     performedAt: performedAt,
+    isRoutine: false,
     createdAt: performedAt,
     updatedAt: performedAt,
     syncStatus: SyncStatus.pending,

@@ -15,6 +15,7 @@ class WorkoutModel {
     required this.durationMin,
     this.notes,
     required this.performedAt,
+    this.isRoutine = false,
     required this.createdAt,
     required this.updatedAt,
     this.isDeleted = false,
@@ -28,6 +29,7 @@ class WorkoutModel {
   final int durationMin;
   final String? notes;
   final DateTime performedAt;
+  final bool isRoutine;
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isDeleted;
@@ -42,6 +44,7 @@ class WorkoutModel {
       durationMin: row.durationMin,
       notes: row.notes,
       performedAt: row.performedAt,
+      isRoutine: row.isRoutine,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       isDeleted: row.isDeleted,
@@ -62,6 +65,7 @@ class WorkoutModel {
       durationMin: FirestoreMapperUtils.parseInt(map['durationMin']),
       notes: FirestoreMapperUtils.parseNullableString(map['notes']),
       performedAt: FirestoreMapperUtils.parseTimestamp(map['performedAt']),
+      isRoutine: FirestoreMapperUtils.parseBool(map['isRoutine']),
       createdAt: FirestoreMapperUtils.parseTimestamp(map['createdAt']),
       updatedAt: FirestoreMapperUtils.parseTimestamp(map['updatedAt']),
       isDeleted: FirestoreMapperUtils.parseBool(map['isDeleted']),
@@ -78,6 +82,7 @@ class WorkoutModel {
       'durationMin': durationMin,
       'notes': notes,
       'performedAt': FirestoreMapperUtils.toTimestamp(performedAt),
+      'isRoutine': isRoutine,
       'createdAt': FirestoreMapperUtils.toTimestamp(createdAt),
       'updatedAt': FirestoreMapperUtils.toTimestamp(updatedAt),
       'isDeleted': isDeleted,
@@ -93,6 +98,7 @@ class WorkoutModel {
       durationMin: durationMin,
       notes: FirestoreMapperUtils.nullableValue(notes),
       performedAt: performedAt,
+      isRoutine: Value(isRoutine),
       createdAt: createdAt,
       updatedAt: updatedAt,
       isDeleted: Value(isDeleted),

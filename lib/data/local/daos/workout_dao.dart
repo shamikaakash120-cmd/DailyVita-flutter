@@ -13,8 +13,25 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
 
   Stream<List<Workout>> watchActiveWorkouts(String userId) {
     return (select(workouts)
-          ..where((t) => t.userId.equals(userId) & t.isDeleted.equals(false))
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                t.isDeleted.equals(false) &
+                t.isRoutine.equals(false),
+          )
           ..orderBy([(t) => OrderingTerm.desc(t.performedAt)]))
+        .watch();
+  }
+
+  Stream<List<Workout>> watchRoutines(String userId) {
+    return (select(workouts)
+          ..where(
+            (t) =>
+                t.userId.equals(userId) &
+                t.isDeleted.equals(false) &
+                t.isRoutine.equals(true),
+          )
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
         .watch();
   }
 
@@ -29,7 +46,9 @@ class WorkoutDao extends DatabaseAccessor<AppDatabase> with _$WorkoutDaoMixin {
     return (select(workouts)
           ..where((t) {
             Expression<bool> predicate =
-                t.userId.equals(userId) & t.isDeleted.equals(false);
+                t.userId.equals(userId) &
+                t.isDeleted.equals(false) &
+                t.isRoutine.equals(false);
             if (trimmed != null && trimmed.isNotEmpty) {
               final pattern = '%${trimmed.toLowerCase()}%';
               final exerciseMatch = existsQuery(

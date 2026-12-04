@@ -9,6 +9,7 @@ import 'package:daily_vita/presentation/habits/habits_view_model.dart';
 import 'package:daily_vita/presentation/nutrition/nutrition_view_model.dart';
 import 'package:daily_vita/presentation/profile/profile_view_model.dart';
 import 'package:daily_vita/presentation/progress/progress_view_model.dart';
+import 'package:daily_vita/presentation/workouts/weekly_plan_screen.dart';
 import 'package:daily_vita/presentation/workouts/workout_list_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
 import 'package:daily_vita/providers/wellness_providers.dart';
@@ -117,6 +118,8 @@ void main() {
         profileBodyMetricsProvider.overrideWith(
           (_) => Stream.value(const <BodyMetric>[]),
         ),
+        routinesStreamProvider.overrideWith((_) => Stream.value(const [])),
+        weeklyPlanStreamProvider.overrideWith((_) => Stream.value(const [])),
         dashboardStateProvider.overrideWith(
           (_) => Stream.value(
             DashboardViewModel.buildState(

@@ -15,6 +15,7 @@ import '../data/local/daos/set_logs_dao.dart';
 import '../data/local/daos/sleep_logs_dao.dart';
 import '../data/local/daos/user_goals_dao.dart';
 import '../data/local/daos/water_logs_dao.dart';
+import '../data/local/daos/weekly_plan_dao.dart';
 import '../data/local/daos/workout_dao.dart';
 import '../data/remote/firestore_body_metric_source.dart';
 import '../data/remote/firestore_goals_source.dart';
@@ -24,6 +25,7 @@ import '../data/remote/firestore_mood_entry_source.dart';
 import '../data/remote/firestore_set_log_source.dart';
 import '../data/remote/firestore_sleep_log_source.dart';
 import '../data/remote/firestore_water_log_source.dart';
+import '../data/remote/firestore_weekly_plan_source.dart';
 import '../data/remote/firestore_workout_exercise_source.dart';
 import '../data/remote/firestore_workout_source.dart';
 import '../data/repositories/auth_repository.dart';
@@ -34,11 +36,14 @@ import '../data/repositories/habit_repository.dart';
 import '../data/repositories/hydration_repository.dart';
 import '../data/repositories/meal_repository.dart';
 import '../data/repositories/mood_repository.dart';
+import '../data/repositories/plan_repository.dart';
+import '../data/repositories/routine_repository.dart';
 import '../data/repositories/sleep_repository.dart';
 import '../data/repositories/workout_repository.dart';
 import '../data/sync/sync_service.dart';
 import '../domain/services/badge_service.dart';
 import '../domain/services/wellness_score_service.dart';
+import '../domain/weekly_plan_resolver.dart';
 
 /// Injected at startup in `main.dart`; nullable fallback keeps unit/widget tests
 /// isolated when SharedPreferences is not explicitly overridden.
@@ -81,6 +86,9 @@ final bodyMetricsDaoProvider = Provider<BodyMetricsDao>(
 final setLogsDaoProvider = Provider<SetLogsDao>(
   (ref) => ref.watch(appDatabaseProvider).setLogsDao,
 );
+final weeklyPlanDaoProvider = Provider<WeeklyPlanDao>(
+  (ref) => ref.watch(appDatabaseProvider).weeklyPlanDao,
+);
 
 // ---------------------------------------------------------------------------
 // Firebase & Remote Sources
@@ -118,8 +126,8 @@ final firestoreWorkoutSourceProvider = Provider<FirestoreWorkoutSource>(
 );
 final firestoreWorkoutExerciseSourceProvider =
     Provider<FirestoreWorkoutExerciseSource>(
-  (ref) => FirestoreWorkoutExerciseSource(ref.watch(firestoreProvider)),
-);
+      (ref) => FirestoreWorkoutExerciseSource(ref.watch(firestoreProvider)),
+    );
 final firestoreMealSourceProvider = Provider<FirestoreMealSource>(
   (ref) => FirestoreMealSource(ref.watch(firestoreProvider)),
 );
@@ -134,8 +142,8 @@ final firestoreMoodEntrySourceProvider = Provider<FirestoreMoodEntrySource>(
 );
 final firestoreHabitCompletionSourceProvider =
     Provider<FirestoreHabitCompletionSource>(
-  (ref) => FirestoreHabitCompletionSource(ref.watch(firestoreProvider)),
-);
+      (ref) => FirestoreHabitCompletionSource(ref.watch(firestoreProvider)),
+    );
 final firestoreGoalsSourceProvider = Provider<FirestoreGoalsSource>(
   (ref) => FirestoreGoalsSource(ref.watch(firestoreProvider)),
 );
@@ -144,6 +152,9 @@ final firestoreBodyMetricSourceProvider = Provider<FirestoreBodyMetricSource>(
 );
 final firestoreSetLogSourceProvider = Provider<FirestoreSetLogSource>(
   (ref) => FirestoreSetLogSource(ref.watch(firestoreProvider)),
+);
+final firestoreWeeklyPlanSourceProvider = Provider<FirestoreWeeklyPlanSource>(
+  (ref) => FirestoreWeeklyPlanSource(ref.watch(firestoreProvider)),
 );
 
 // ---------------------------------------------------------------------------
@@ -174,6 +185,7 @@ final Provider<SyncService> syncServiceProvider = Provider<SyncService>((ref) {
     goalsSource: ref.watch(firestoreGoalsSourceProvider),
     bodyMetricSource: ref.watch(firestoreBodyMetricSourceProvider),
     setLogSource: ref.watch(firestoreSetLogSourceProvider),
+    weeklyPlanSource: ref.watch(firestoreWeeklyPlanSourceProvider),
     currentUserId: () => ref.read(currentUserIdProvider),
     prefs: ref.watch(sharedPreferencesProvider),
     onStateChanged: (next) {
@@ -234,66 +246,75 @@ final habitRepositoryProvider = Provider<HabitRepository>((ref) {
 
 final Provider<GoalsRepository> goalsRepositoryProvider =
     Provider<GoalsRepository>((ref) {
-  return GoalsRepository(
-    ref.watch(userGoalsDaoProvider),
-    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
-  );
-});
+      return GoalsRepository(
+        ref.watch(userGoalsDaoProvider),
+        onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+      );
+    });
 
 final Provider<BodyMetricsRepository> bodyMetricsRepositoryProvider =
     Provider<BodyMetricsRepository>((ref) {
-  return BodyMetricsRepository(
-    ref.watch(bodyMetricsDaoProvider),
-    onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
-  );
-});
+      return BodyMetricsRepository(
+        ref.watch(bodyMetricsDaoProvider),
+        onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+      );
+    });
+
+final Provider<RoutineRepository> routineRepositoryProvider =
+    Provider<RoutineRepository>((ref) {
+      return RoutineRepository(
+        ref.watch(workoutDaoProvider),
+        weeklyPlanDao: ref.watch(weeklyPlanDaoProvider),
+        onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+      );
+    });
+
+final Provider<PlanRepository> planRepositoryProvider =
+    Provider<PlanRepository>((ref) {
+      return PlanRepository(
+        ref.watch(weeklyPlanDaoProvider),
+        onSyncRequested: () => ref.read(syncServiceProvider).syncNow(),
+      );
+    });
 
 final Provider<BadgeRepository> badgeRepositoryProvider =
     Provider<BadgeRepository>((ref) {
-  return BadgeRepository(ref.watch(sharedPreferencesProvider));
-});
+      return BadgeRepository(ref.watch(sharedPreferencesProvider));
+    });
 
-final Provider<BadgeService> badgeServiceProvider =
-    Provider<BadgeService>((ref) {
+final Provider<BadgeService> badgeServiceProvider = Provider<BadgeService>((
+  ref,
+) {
   return const BadgeService();
 });
 
 final Provider<AuthRepository> authRepositoryProvider =
     Provider<AuthRepository>((ref) {
-  return AuthRepository(
-    ref.watch(firebaseAuthProvider),
-    ref.watch(goalsRepositoryProvider),
-    onLogout: () async {
-      await ref.read(syncServiceProvider).dispose();
-      await ref.read(notificationServiceProvider).cancelAll();
-    },
-  );
-});
+      return AuthRepository(
+        ref.watch(firebaseAuthProvider),
+        ref.watch(goalsRepositoryProvider),
+        onLogout: () async {
+          await ref.read(syncServiceProvider).dispose();
+          await ref.read(notificationServiceProvider).cancelAll();
+        },
+      );
+    });
 
 // ---------------------------------------------------------------------------
 // Auth ViewModel (AsyncNotifier)
 // ---------------------------------------------------------------------------
 
-enum AuthActionStatus {
-  idle,
-  loading,
-  success,
-  error,
-}
+enum AuthActionStatus { idle, loading, success, error }
 
 class AuthNotifier extends AsyncNotifier<AuthActionStatus> {
   @override
   Future<AuthActionStatus> build() async => AuthActionStatus.idle;
 
-  Future<bool> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> login({required String email, required String password}) async {
     state = const AsyncLoading();
-    final result = await ref.read(authRepositoryProvider).login(
-          email: email,
-          password: password,
-        );
+    final result = await ref
+        .read(authRepositoryProvider)
+        .login(email: email, password: password);
     return result.when(
       success: (_) {
         state = const AsyncData(AuthActionStatus.success);
@@ -312,11 +333,9 @@ class AuthNotifier extends AsyncNotifier<AuthActionStatus> {
     required String password,
   }) async {
     state = const AsyncLoading();
-    final result = await ref.read(authRepositoryProvider).register(
-          name: name,
-          email: email,
-          password: password,
-        );
+    final result = await ref
+        .read(authRepositoryProvider)
+        .register(name: name, email: email, password: password);
     return result.when(
       success: (_) {
         state = const AsyncData(AuthActionStatus.success);
@@ -331,7 +350,9 @@ class AuthNotifier extends AsyncNotifier<AuthActionStatus> {
 
   Future<bool> sendPasswordReset(String email) async {
     state = const AsyncLoading();
-    final result = await ref.read(authRepositoryProvider).sendPasswordReset(email);
+    final result = await ref
+        .read(authRepositoryProvider)
+        .sendPasswordReset(email);
     return result.when(
       success: (_) {
         state = const AsyncData(AuthActionStatus.success);
@@ -460,12 +481,41 @@ class ReminderSettingsNotifier extends Notifier<ReminderSettings> {
         .read(sharedPreferencesProvider)
         ?.setString(storageKey, next.encode());
     if (syncNotifications) {
-      await ref.read(notificationServiceProvider).syncReminders(next);
+      final notificationService = ref.read(notificationServiceProvider);
+      final userId = ref.read(currentUserIdProvider);
+      String? plannedTitle;
+      if (userId != null) {
+        try {
+          final plans = await ref
+              .read(planRepositoryProvider)
+              .watchPlan(userId)
+              .first;
+          if (!ref.mounted) return;
+          final routines = await ref
+              .read(routineRepositoryProvider)
+              .watchRoutines(userId)
+              .first;
+          if (!ref.mounted) return;
+          final resolved = WeeklyPlanResolver.resolveForDate(
+            now: DateTime.now(),
+            plans: plans,
+            routines: routines,
+            loggedWorkouts: const [],
+          );
+          plannedTitle = resolved.routine?.name;
+        } catch (_) {
+          plannedTitle = null;
+        }
+      }
+      await notificationService.syncReminders(
+        next,
+        plannedWorkoutTitle: plannedTitle,
+      );
     }
   }
 }
 
 final reminderSettingsProvider =
     NotifierProvider<ReminderSettingsNotifier, ReminderSettings>(
-  ReminderSettingsNotifier.new,
-);
+      ReminderSettingsNotifier.new,
+    );

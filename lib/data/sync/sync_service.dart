@@ -12,6 +12,7 @@ import '../models/meal_model.dart';
 import '../models/mood_entry_model.dart';
 import '../models/set_log_model.dart';
 import '../models/sleep_log_model.dart';
+import '../models/weekly_plan_model.dart';
 import '../models/user_goal_model.dart';
 import '../models/water_log_model.dart';
 import '../models/workout_exercise_model.dart';
@@ -23,6 +24,7 @@ import '../remote/firestore_meal_source.dart';
 import '../remote/firestore_mood_entry_source.dart';
 import '../remote/firestore_set_log_source.dart';
 import '../remote/firestore_sleep_log_source.dart';
+import '../remote/firestore_weekly_plan_source.dart';
 import '../remote/firestore_water_log_source.dart';
 import '../remote/firestore_workout_exercise_source.dart';
 import '../remote/firestore_workout_source.dart';
@@ -84,6 +86,7 @@ class SyncService {
     required this._goalsSource,
     this.bodyMetricSource,
     this.setLogSource,
+    this.weeklyPlanSource,
     required this._currentUserId,
     this._prefs,
     Connectivity? connectivity,
@@ -106,6 +109,7 @@ class SyncService {
   final FirestoreGoalsSource _goalsSource;
   final FirestoreBodyMetricSource? bodyMetricSource;
   final FirestoreSetLogSource? setLogSource;
+  final FirestoreWeeklyPlanSource? weeklyPlanSource;
   final String? Function() _currentUserId;
   final SharedPreferences? _prefs;
   final Connectivity _connectivity;
@@ -174,6 +178,7 @@ class SyncService {
       _db.userGoalsDao.getUnsynced(userId).then((r) => r.length),
       _db.bodyMetricsDao.getUnsynced(userId).then((r) => r.length),
       _db.setLogsDao.getUnsynced(userId).then((r) => r.length),
+      _db.weeklyPlanDao.getUnsynced(userId).then((r) => r.length),
     ]);
 
     final total = counts.fold<int>(0, (sum, c) => sum + c);
@@ -323,6 +328,16 @@ class SyncService {
         upsertRemote: setLogSource!.upsert,
         markSynced: _db.setLogsDao.markSynced,
         markFailed: _db.setLogsDao.markFailed,
+      );
+    }
+    if (weeklyPlanSource != null) {
+      await _pushTable<WeeklyPlan>(
+        fetchUnsynced: () => _db.weeklyPlanDao.getUnsynced(userId),
+        idOf: (row) => row.id,
+        toMap: (row) => WeeklyPlanModel.fromDrift(row).toMap(),
+        upsertRemote: weeklyPlanSource!.upsert,
+        markSynced: _db.weeklyPlanDao.markSynced,
+        markFailed: _db.weeklyPlanDao.markFailed,
       );
     }
   }
@@ -491,6 +506,18 @@ class SyncService {
         getLocalById: _db.setLogsDao.getById,
         localUpdatedAt: (row) => row.updatedAt,
         upsertLocal: _db.setLogsDao.upsertSetLog,
+      );
+    }
+    if (weeklyPlanSource != null) {
+      await _pullCollection<WeeklyPlan, WeeklyPlansCompanion>(
+        fetchChanged: () => weeklyPlanSource!.fetchChangedSince(userId, since),
+        fromMap: (map) => WeeklyPlanModel.fromMap(map),
+        idOf: (m) => m.id,
+        updatedAtOf: (m) => m.updatedAt,
+        toCompanion: (m) => (m as WeeklyPlanModel).toDrift(),
+        getLocalById: _db.weeklyPlanDao.getById,
+        localUpdatedAt: (row) => row.updatedAt,
+        upsertLocal: _db.weeklyPlanDao.upsertDay,
       );
     }
   }

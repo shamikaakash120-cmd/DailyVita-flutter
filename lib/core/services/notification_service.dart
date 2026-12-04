@@ -270,7 +270,10 @@ class NotificationService {
   }
 
   /// Applies [settings] by cancelling existing reminders and scheduling active ones.
-  Future<void> syncReminders(ReminderSettings settings) async {
+  Future<void> syncReminders(
+    ReminderSettings settings, {
+    String? plannedWorkoutTitle,
+  }) async {
     await cancelAll();
     if (!settings.masterEnabled) return;
 
@@ -293,12 +296,16 @@ class NotificationService {
     }
 
     if (settings.workoutEnabled) {
+      final hasPlan =
+          plannedWorkoutTitle != null && plannedWorkoutTitle.trim().isNotEmpty;
       await scheduleDailyReminder(
         id: ReminderNotificationIds.workout,
         hour: settings.workoutTime.hour,
         minute: settings.workoutTime.minute,
         title: 'Workout reminder',
-        body: 'Your workout is waiting',
+        body: hasPlan
+            ? 'Time for ${plannedWorkoutTitle.trim()}'
+            : 'Your workout is waiting',
       );
     }
 

@@ -17,6 +17,7 @@ import '../presentation/progress/progress_screen.dart';
 import '../presentation/shell/auth_splash_screen.dart';
 import '../presentation/shell/main_shell.dart';
 import '../presentation/shell/not_found_screen.dart';
+import '../presentation/workouts/weekly_plan_screen.dart';
 import '../presentation/workouts/workout_form_screen.dart';
 import '../presentation/workouts/workout_session_screen.dart';
 import '../presentation/workouts/workouts_screen.dart';
@@ -198,6 +199,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         pageBuilder: (context, state) => _slideUpPage(
           state: state,
           child: const ComponentGalleryScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/workouts/plan',
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => _slideUpPage(
+          state: state,
+          child: const WeeklyPlanScreen(),
         ),
       ),
       GoRoute(

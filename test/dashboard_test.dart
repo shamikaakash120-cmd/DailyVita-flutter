@@ -16,6 +16,7 @@ import 'package:daily_vita/domain/entities/sync_metadata.dart';
 import 'package:daily_vita/domain/services/wellness_score_service.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_screen.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
+import 'package:daily_vita/presentation/workouts/weekly_plan_screen.dart';
 import 'package:daily_vita/providers/app_providers.dart';
 import 'package:daily_vita/providers/wellness_providers.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -139,6 +140,7 @@ void main() {
             durationMin: 45,
             notes: null,
             performedAt: now,
+            isRoutine: false,
             createdAt: now,
             updatedAt: now,
             isDeleted: false,
@@ -280,6 +282,8 @@ void main() {
           streakProvider.overrideWith(
             (_) => Stream.value(const StreakResult(currentStreak: 0, bestStreak: 0)),
           ),
+          weeklyPlanStreamProvider.overrideWith((_) => Stream.value(const [])),
+          routinesStreamProvider.overrideWith((_) => Stream.value(const [])),
         ],
         child: MaterialApp(
           theme: AppTheme.light,

@@ -6,6 +6,7 @@ import 'package:daily_vita/data/local/tables.dart';
 import 'package:daily_vita/data/repositories/workout_repository.dart';
 import 'package:daily_vita/domain/entities/sync_metadata.dart';
 import 'package:daily_vita/presentation/profile/profile_view_model.dart';
+import 'package:daily_vita/presentation/workouts/weekly_plan_screen.dart';
 import 'package:daily_vita/presentation/workouts/workout_form_screen.dart';
 import 'package:daily_vita/presentation/workouts/workout_form_view_model.dart';
 import 'package:daily_vita/presentation/workouts/workout_list_view_model.dart';
@@ -162,6 +163,7 @@ void main() {
         durationMin: min,
         notes: null,
         performedAt: now,
+        isRoutine: false,
         createdAt: now,
         updatedAt: now,
         isDeleted: false,
@@ -184,6 +186,7 @@ void main() {
             profileGoalsProvider.overrideWith(
               (_) => Stream<UserGoal?>.value(null),
             ),
+            routinesStreamProvider.overrideWith((_) => Stream.value(const [])),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -231,6 +234,7 @@ void main() {
             profileGoalsProvider.overrideWith(
               (_) => Stream<UserGoal?>.value(null),
             ),
+            routinesStreamProvider.overrideWith((_) => Stream.value(const [])),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -276,6 +280,7 @@ void main() {
             profileGoalsProvider.overrideWith(
               (_) => Stream<UserGoal?>.value(null),
             ),
+            routinesStreamProvider.overrideWith((_) => Stream.value(const [])),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -308,6 +313,7 @@ void main() {
             profileGoalsProvider.overrideWith(
               (_) => Stream<UserGoal?>.value(null),
             ),
+            routinesStreamProvider.overrideWith((_) => Stream.value(const [])),
           ],
           child: MaterialApp(
             theme: AppTheme.light,

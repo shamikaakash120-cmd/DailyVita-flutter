@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/workout_templates.dart';
 import '../../core/widgets/daily_vita_app_bar.dart';
 import '../../core/widgets/vita_button.dart';
 import '../../core/widgets/vita_card.dart';
 import '../../core/widgets/vita_error_view.dart';
 import '../../core/widgets/vita_ring.dart';
+import '../../domain/weekly_plan_resolver.dart';
 import '../../providers/app_providers.dart';
 import '../../providers/wellness_providers.dart';
 import 'dashboard_view_model.dart';
@@ -470,23 +472,121 @@ class _MoodCard extends StatelessWidget {
   }
 }
 
-class _TodayWorkoutCard extends StatelessWidget {
+class _TodayWorkoutCard extends ConsumerWidget {
   const _TodayWorkoutCard({required this.state});
 
   final DashboardState state;
 
+  Future<void> _startRoutine(
+    BuildContext context,
+    WidgetRef ref,
+    dynamic routine,
+  ) async {
+    final repo = ref.read(routineRepositoryProvider);
+    final exercises = await repo.getExercises(routine.userId, routine.id);
+    final res = await repo.startWorkoutFromRoutine(routine, exercises);
+    if (!context.mounted) return;
+    res.when(
+      success: (workoutId) => context.push('/workouts/$workoutId/session'),
+      failure: (err) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err.message)),
+      ),
+    );
+  }
+
+  Future<void> _startWindDown(BuildContext context, WidgetRef ref) async {
+    final userId = ref.read(currentUserIdProvider);
+    if (userId == null) return;
+    final template = WorkoutTemplates.all.firstWhere(
+      (t) => t.id == 'bedtime_wind_down',
+      orElse: () => WorkoutTemplates.all.last,
+    );
+    final res = await ref
+        .read(routineRepositoryProvider)
+        .startWorkoutFromTemplate(userId, template);
+    if (!context.mounted) return;
+    res.when(
+      success: (workoutId) => context.push('/workouts/$workoutId/session'),
+      failure: (err) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err.message)),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final todayWorkout = state.todayWorkout;
-    final displayTitle = state.latestWorkout?.name ?? 'No workout yet';
+    final plan = state.todayPlan;
+    final missedRoutine = plan?.yesterdayMissedRoutine;
+
+    final String title;
+    final String? subtitle;
+    final String buttonLabel;
+    final IconData buttonIcon;
+    final VoidCallback onPressed;
+
+    if (todayWorkout != null) {
+      title = todayWorkout.name;
+      subtitle = '${todayWorkout.durationMin} min • ${todayWorkout.type.name}';
+      buttonLabel = 'Start workout';
+      buttonIcon = Icons.fitness_center;
+      onPressed = () => context.push('/workouts/${todayWorkout.id}/session');
+    } else if (plan?.kind == TodayPlanKind.plannedRoutine &&
+        plan?.routine != null) {
+      final routine = plan!.routine!;
+      title = routine.name;
+      subtitle = '${routine.durationMin} min • ${routine.type.name}';
+      buttonLabel = 'Start workout';
+      buttonIcon = Icons.play_arrow_outlined;
+      onPressed = () => _startRoutine(context, ref, routine);
+    } else if (plan?.kind == TodayPlanKind.restDay) {
+      title = 'Rest & recovery day';
+      subtitle = 'Light option: Bedtime Wind-Down (20 min)';
+      buttonLabel = 'Start wind-down';
+      buttonIcon = Icons.self_improvement_outlined;
+      onPressed = () => _startWindDown(context, ref);
+    } else if (plan?.kind == TodayPlanKind.noPlan) {
+      title = 'No workout planned';
+      subtitle = 'Assign routines to Monday–Sunday';
+      buttonLabel = 'Plan your week';
+      buttonIcon = Icons.calendar_view_week_outlined;
+      onPressed = () => context.push('/workouts/plan');
+    } else if (state.latestWorkout != null) {
+      title = state.latestWorkout!.name;
+      subtitle = null;
+      buttonLabel = 'Start workout';
+      buttonIcon = Icons.fitness_center;
+      onPressed = () =>
+          context.push('/workouts/${state.latestWorkout!.id}/session');
+    } else {
+      title = 'No workout yet';
+      subtitle = null;
+      buttonLabel = 'Start workout';
+      buttonIcon = Icons.fitness_center;
+      onPressed = () => context.push('/workouts/new');
+    }
 
     return VitaCard(
-      semanticLabel: "Today's workout: $displayTitle",
+      semanticLabel: "Today's workout: $title",
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (missedRoutine != null) ...[
+            ActionChip(
+              avatar: Icon(
+                Icons.replay_outlined,
+                size: 16,
+                color: colors.primary,
+              ),
+              label: Text(
+                'Pick up where you left off: ${missedRoutine.name}',
+              ),
+              onPressed: () => _startRoutine(context, ref, missedRoutine),
+            ),
+            const SizedBox(height: 8),
+          ],
           Text(
             "Today's workout",
             style: theme.textTheme.labelLarge?.copyWith(
@@ -496,23 +596,25 @@ class _TodayWorkoutCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            displayTitle,
+            title,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           VitaButton(
-            label: 'Start workout',
-            icon: Icons.fitness_center,
-            onPressed: () {
-              final target = todayWorkout ?? state.latestWorkout;
-              if (target != null) {
-                context.push('/workouts/${target.id}/session');
-              } else {
-                context.push('/workouts/new');
-              }
-            },
+            label: buttonLabel,
+            icon: buttonIcon,
+            onPressed: onPressed,
           ),
         ],
       ),

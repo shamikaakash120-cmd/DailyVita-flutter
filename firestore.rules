@@ -45,6 +45,7 @@ service cloud.firestore {
           && data.type in ['strength', 'cardio', 'home', 'bodyweight', 'yogaAndMobility', 'recovery']
           && data.durationMin is int
           && data.durationMin > 0
+          && (!('isRoutine' in data) || data.isRoutine is bool)
           && data.performedAt is timestamp;
     }
 
@@ -167,6 +168,14 @@ service cloud.firestore {
           && data.completedAt is timestamp;
     }
 
+    function isValidWeeklyPlan(data, uid) {
+      return hasValidSyncFields(data, uid)
+          && data.dayOfWeek is int
+          && data.dayOfWeek >= 1
+          && data.dayOfWeek <= 7
+          && (!('routineId' in data) || data.routineId == null || (data.routineId is string && data.routineId.size() > 0));
+    }
+
     match /users/{uid} {
       allow read, write: if isOwner(uid);
 
@@ -227,6 +236,12 @@ service cloud.firestore {
       match /setLogs/{docId} {
         allow read: if isOwner(uid);
         allow create, update: if isOwner(uid) && isValidSetLog(request.resource.data, uid);
+        allow delete: if false;
+      }
+
+      match /weeklyPlans/{docId} {
+        allow read: if isOwner(uid);
+        allow create, update: if isOwner(uid) && isValidWeeklyPlan(request.resource.data, uid);
         allow delete: if false;
       }
     }

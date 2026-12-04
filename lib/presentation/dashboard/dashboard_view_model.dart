@@ -7,7 +7,9 @@ import '../../core/utils/date_utils.dart';
 import '../../data/local/app_database.dart';
 import '../../domain/entities/mood_level.dart';
 import '../../domain/services/wellness_score_service.dart';
+import '../../domain/weekly_plan_resolver.dart';
 import '../../providers/app_providers.dart';
+import '../workouts/weekly_plan_screen.dart';
 
 /// Immutable UI state for the Dashboard screen.
 class DashboardState {
@@ -26,6 +28,7 @@ class DashboardState {
     required this.moodScore,
     required this.todayWorkout,
     required this.latestWorkout,
+    this.todayPlan,
     required this.hasAnyData,
   });
 
@@ -43,6 +46,7 @@ class DashboardState {
   final int? moodScore;
   final Workout? todayWorkout;
   final Workout? latestWorkout;
+  final TodayPlanResolution? todayPlan;
   final bool hasAnyData;
 }
 
@@ -84,6 +88,7 @@ class DashboardViewModel {
     required StreakResult streak,
     required String? displayName,
     required DateTime now,
+    TodayPlanResolution? todayPlan,
     WellnessScoreService scoreService = const WellnessScoreService(),
   }) {
     final caloriesConsumed = meals.fold<int>(0, (sum, m) => sum + m.calories);
@@ -106,7 +111,9 @@ class DashboardViewModel {
         waterLogs.isNotEmpty ||
         sleepLogs.isNotEmpty ||
         moods.isNotEmpty ||
-        workouts.isNotEmpty;
+        workouts.isNotEmpty ||
+        todayPlan?.kind == TodayPlanKind.plannedRoutine ||
+        todayPlan?.kind == TodayPlanKind.restDay;
 
     return DashboardState(
       greeting: buildGreeting(displayName, now),
@@ -123,6 +130,7 @@ class DashboardViewModel {
       moodScore: moodScore,
       todayWorkout: todayWorkout,
       latestWorkout: latestWorkout,
+      todayPlan: todayPlan,
       hasAnyData: hasAnyData,
     );
   }
@@ -136,6 +144,10 @@ final StreamProvider<DashboardState> dashboardStateProvider =
   final userId = ref.watch(currentUserIdProvider) ?? user?.uid;
   final now = DateTime.now();
   final scoreService = ref.watch(wellnessScoreServiceProvider);
+  final plans =
+      ref.watch(weeklyPlanStreamProvider).value ?? const <WeeklyPlan>[];
+  final routines =
+      ref.watch(routinesStreamProvider).value ?? const <Workout>[];
 
   if (userId == null) {
     return Stream<DashboardState>.value(
@@ -201,6 +213,12 @@ final StreamProvider<DashboardState> dashboardStateProvider =
         streak: const StreakResult(currentStreak: 0, bestStreak: 0),
         displayName: user?.displayName ?? user?.email,
         now: now,
+        todayPlan: WeeklyPlanResolver.resolveForDate(
+          now: now,
+          plans: plans,
+          routines: routines,
+          loggedWorkouts: workouts,
+        ),
         scoreService: scoreService,
       );
     },

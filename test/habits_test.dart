@@ -220,6 +220,7 @@ void main() {
             type: WorkoutType.cardio,
             durationMin: 30,
             performedAt: now,
+            isRoutine: false,
             createdAt: now,
             updatedAt: now,
             syncStatus: SyncStatus.pending,

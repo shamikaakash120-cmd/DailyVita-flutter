@@ -9,6 +9,7 @@ import 'package:daily_vita/domain/entities/sync_metadata.dart';
 import 'package:daily_vita/domain/exercise_type.dart';
 import 'package:daily_vita/domain/services/badge_service.dart';
 import 'package:daily_vita/presentation/profile/profile_view_model.dart';
+import 'package:daily_vita/presentation/workouts/weekly_plan_screen.dart';
 import 'package:daily_vita/presentation/workouts/workout_form_screen.dart';
 import 'package:daily_vita/presentation/workouts/workout_list_view_model.dart';
 import 'package:daily_vita/presentation/workouts/workouts_screen.dart';
@@ -477,6 +478,7 @@ void main() {
           type: WorkoutType.cardio,
           durationMin: 32,
           performedAt: now,
+          isRoutine: false,
           createdAt: now,
           updatedAt: now,
           syncStatus: SyncStatus.pending,
@@ -497,6 +499,7 @@ void main() {
             authStateProvider.overrideWith((_) => Stream.value(mockUser)),
             currentUserIdProvider.overrideWithValue('u1'),
             workoutListProvider.overrideWith((_) => Stream.value([item])),
+            routinesStreamProvider.overrideWith((_) => Stream.value(const [])),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
