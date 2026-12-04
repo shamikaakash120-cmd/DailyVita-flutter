@@ -91,10 +91,7 @@ void main() {
         ErrorMapper.map(const SocketException('offline')),
         isA<NetworkFailure>(),
       );
-      expect(
-        ErrorMapper.map(TimeoutException('slow')),
-        isA<TimeoutFailure>(),
-      );
+      expect(ErrorMapper.map(TimeoutException('slow')), isA<TimeoutFailure>());
       expect(
         ErrorMapper.map(const FormatException('bad')),
         isA<ValidationFailure>(),
@@ -103,10 +100,7 @@ void main() {
         ErrorMapper.map(InvalidDataException('bad row')),
         isA<StorageFailure>(),
       );
-      expect(
-        ErrorMapper.map(Exception('other')),
-        isA<UnknownFailure>(),
-      );
+      expect(ErrorMapper.map(Exception('other')), isA<UnknownFailure>());
 
       // FirebaseAuthException mappings
       final rateLimit = ErrorMapper.map(
@@ -130,7 +124,10 @@ void main() {
       // FirebaseException mappings
       expect(
         ErrorMapper.map(
-          FirebaseException(plugin: 'cloud_firestore', code: 'permission-denied'),
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'permission-denied',
+          ),
         ),
         isA<PermissionFailure>(),
       );
@@ -148,7 +145,10 @@ void main() {
       );
       expect(
         ErrorMapper.map(
-          FirebaseException(plugin: 'cloud_firestore', code: 'deadline-exceeded'),
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'deadline-exceeded',
+          ),
         ),
         isA<TimeoutFailure>(),
       );
@@ -166,7 +166,10 @@ void main() {
       );
       expect(
         ErrorMapper.map(
-          FirebaseException(plugin: 'cloud_firestore', code: 'resource-exhausted'),
+          FirebaseException(
+            plugin: 'cloud_firestore',
+            code: 'resource-exhausted',
+          ),
         ),
         isA<SyncFailure>(),
       );
@@ -183,7 +186,10 @@ void main() {
       expect(fail.isFailure, isTrue);
       expect(fail.dataOrNull, isNull);
       expect(fail.errorOrNull?.message, 'Invalid');
-      expect(fail.when(success: (_) => '', failure: (e) => e.message), 'Invalid');
+      expect(
+        fail.when(success: (_) => '', failure: (e) => e.message),
+        'Invalid',
+      );
     });
 
     test('AppLogger redacts emails and tokens and caps at 100 entries', () {
@@ -337,92 +343,103 @@ void main() {
       await db.close();
     });
 
-    test('retries with exponential backoff up to 5 attempts and continues', () async {
-      final mealRepo = MealRepository(MealsDao(db));
-      await mealRepo.addMeal(
-        userId: 'u1',
-        name: 'Rice',
-        mealType: MealType.lunch,
-        calories: 400,
-        loggedAt: DateTime(2026, 12, 4, 12),
-      );
+    test(
+      'retries with exponential backoff up to 5 attempts and continues',
+      () async {
+        final mealRepo = MealRepository(MealsDao(db));
+        await mealRepo.addMeal(
+          userId: 'u1',
+          name: 'Rice',
+          mealType: MealType.lunch,
+          calories: 400,
+          loggedAt: DateTime(2026, 12, 4, 12),
+        );
 
-      final delays = <Duration>[];
-      when(() => mealSource.upsert(any()))
-          .thenThrow(const SocketException('offline'));
+        final delays = <Duration>[];
+        when(() => mealSource.upsert(any()))
+            .thenThrow(const SocketException('offline'));
 
-      final sync = SyncService(
-        database: db,
-        workoutSource: workoutSource,
-        exerciseSource: exerciseSource,
-        mealSource: mealSource,
-        waterSource: waterSource,
-        sleepSource: sleepSource,
-        moodSource: moodSource,
-        habitSource: habitSource,
-        goalsSource: goalsSource,
-        bodyMetricSource: bodyMetricSource,
-        setLogSource: setLogSource,
-        currentUserId: () => 'u1',
-        connectivity: connectivity,
-        delay: (d) async => delays.add(d),
-      );
+        final sync = SyncService(
+          database: db,
+          workoutSource: workoutSource,
+          exerciseSource: exerciseSource,
+          mealSource: mealSource,
+          waterSource: waterSource,
+          sleepSource: sleepSource,
+          moodSource: moodSource,
+          habitSource: habitSource,
+          goalsSource: goalsSource,
+          bodyMetricSource: bodyMetricSource,
+          setLogSource: setLogSource,
+          currentUserId: () => 'u1',
+          connectivity: connectivity,
+          delay: (d) async => delays.add(d),
+        );
 
-      await sync.syncNow();
+        await sync.syncNow();
 
-      verify(() => mealSource.upsert(any())).called(5);
-      expect(delays, [
-        const Duration(milliseconds: 400),
-        const Duration(milliseconds: 800),
-        const Duration(milliseconds: 1600),
-        const Duration(milliseconds: 3200),
-      ]);
-      expect(sync.state.status, SyncStatusPhase.error);
-      expect(sync.state.failedCount, 1);
-    });
+        verify(() => mealSource.upsert(any())).called(5);
+        expect(delays, [
+          const Duration(milliseconds: 400),
+          const Duration(milliseconds: 800),
+          const Duration(milliseconds: 1600),
+          const Duration(milliseconds: 3200),
+        ]);
+        expect(sync.state.status, SyncStatusPhase.error);
+        expect(sync.state.failedCount, 1);
+      },
+    );
 
-    test('sets sessionExpired and stops syncing on unauthenticated error', () async {
-      final mealRepo = MealRepository(MealsDao(db));
-      await mealRepo.addMeal(
-        userId: 'u1',
-        name: 'Rice',
-        mealType: MealType.lunch,
-        calories: 400,
-        loggedAt: DateTime(2026, 12, 4, 12),
-      );
+    test(
+      'sets sessionExpired and stops syncing on unauthenticated error',
+      () async {
+        final mealRepo = MealRepository(MealsDao(db));
+        await mealRepo.addMeal(
+          userId: 'u1',
+          name: 'Rice',
+          mealType: MealType.lunch,
+          calories: 400,
+          loggedAt: DateTime(2026, 12, 4, 12),
+        );
 
-      when(() => mealSource.upsert(any())).thenThrow(
-        FirebaseException(plugin: 'cloud_firestore', code: 'unauthenticated'),
-      );
+        when(() => mealSource.upsert(any())).thenThrow(
+          FirebaseException(plugin: 'cloud_firestore', code: 'unauthenticated'),
+        );
 
-      final sync = SyncService(
-        database: db,
-        workoutSource: workoutSource,
-        exerciseSource: exerciseSource,
-        mealSource: mealSource,
-        waterSource: waterSource,
-        sleepSource: sleepSource,
-        moodSource: moodSource,
-        habitSource: habitSource,
-        goalsSource: goalsSource,
-        bodyMetricSource: bodyMetricSource,
-        setLogSource: setLogSource,
-        currentUserId: () => 'u1',
-        connectivity: connectivity,
-        delay: (_) async {},
-      );
+        final sync = SyncService(
+          database: db,
+          workoutSource: workoutSource,
+          exerciseSource: exerciseSource,
+          mealSource: mealSource,
+          waterSource: waterSource,
+          sleepSource: sleepSource,
+          moodSource: moodSource,
+          habitSource: habitSource,
+          goalsSource: goalsSource,
+          bodyMetricSource: bodyMetricSource,
+          setLogSource: setLogSource,
+          currentUserId: () => 'u1',
+          connectivity: connectivity,
+          delay: (_) async {},
+        );
 
-      await sync.syncNow();
-      expect(sync.state.sessionExpired, isTrue);
-      expect(sync.state.lastError, ErrorMessages.sessionExpired);
-      // Local meal is preserved
-      final meals = await mealRepo.getMealsForDay('u1', DateTime(2026, 12, 4));
-      expect(meals, hasLength(1));
-    });
+        await sync.syncNow();
+        expect(sync.state.sessionExpired, isTrue);
+        expect(sync.state.lastError, ErrorMessages.sessionExpired);
+        // Local meal is preserved
+        final meals = await mealRepo.getMealsForDay(
+          'u1',
+          DateTime(2026, 12, 4),
+        );
+        expect(meals, hasLength(1));
+      },
+    );
   });
 
   group('Error UI & Robustness widget tests', () {
-    testWidgets('VitaErrorView renders message, Retry, and Go back', (tester) async {
+    testWidgets('VitaErrorView renders message, Retry, and Go back', (
+      tester,
+    ) async {
       var retried = false;
       var wentBack = false;
       await tester.pumpWidget(
@@ -447,7 +464,9 @@ void main() {
       expect(wentBack, isTrue);
     });
 
-    testWidgets('OfflineBanner appears when offline and hides when online', (tester) async {
+    testWidgets('OfflineBanner appears when offline and hides when online', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [isOnlineProvider.overrideWithValue(false)],
@@ -479,14 +498,14 @@ void main() {
       );
     });
 
-    testWidgets('VitaErrorFallback shows friendly message and Go to Home', (tester) async {
+    testWidgets('VitaErrorFallback shows friendly message and Go to Home', (
+      tester,
+    ) async {
       var wentHome = false;
       await tester.pumpWidget(
         MaterialApp(
           theme: AppTheme.light,
-          home: VitaErrorFallback(
-            onGoHome: () => wentHome = true,
-          ),
+          home: VitaErrorFallback(onGoHome: () => wentHome = true),
         ),
       );
 
@@ -495,101 +514,109 @@ void main() {
       expect(wentHome, isTrue);
     });
 
-    testWidgets('WorkoutFormScreen with unknown id shows Not found and Go back', (tester) async {
-      final mockWorkoutRepo = _MockWorkoutRepository();
-      when(() => mockWorkoutRepo.getWorkoutById('unknown'))
-          .thenAnswer((_) async => null);
+    testWidgets(
+      'WorkoutFormScreen with unknown id shows Not found and Go back',
+      (tester) async {
+        final mockWorkoutRepo = _MockWorkoutRepository();
+        when(() => mockWorkoutRepo.getWorkoutById('unknown'))
+            .thenAnswer((_) async => null);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            workoutRepositoryProvider.overrideWithValue(mockWorkoutRepo),
-            currentUserIdProvider.overrideWithValue('u1'),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const WorkoutFormScreen(workoutId: 'unknown'),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              workoutRepositoryProvider.overrideWithValue(mockWorkoutRepo),
+              currentUserIdProvider.overrideWithValue('u1'),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const WorkoutFormScreen(workoutId: 'unknown'),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Not found'), findsOneWidget);
-      expect(find.text('Workout not found.'), findsOneWidget);
-      expect(find.text('Go back'), findsOneWidget);
-    });
+        expect(find.text('Not found'), findsOneWidget);
+        expect(find.text('Workout not found.'), findsOneWidget);
+        expect(find.text('Go back'), findsOneWidget);
+      },
+    );
 
-    testWidgets('MealFormScreen failed save keeps typed values and shows error', (tester) async {
-      final mockMealRepo = _MockMealRepository();
-      when(
-        () => mockMealRepo.addMeal(
-          userId: any(named: 'userId'),
-          name: any(named: 'name'),
-          mealType: any(named: 'mealType'),
-          calories: any(named: 'calories'),
-          proteinG: any(named: 'proteinG'),
-          carbsG: any(named: 'carbsG'),
-          fatG: any(named: 'fatG'),
-          quantityAmount: any(named: 'quantityAmount'),
-          quantityUnit: any(named: 'quantityUnit'),
-          notes: any(named: 'notes'),
-          loggedAt: any(named: 'loggedAt'),
-        ),
-      ).thenAnswer(
-        (_) async => const Failure(StorageFailure('Could not save meal.')),
-      );
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            mealRepositoryProvider.overrideWithValue(mockMealRepo),
-            currentUserIdProvider.overrideWithValue('u1'),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const MealFormScreen(),
+    testWidgets(
+      'MealFormScreen failed save keeps typed values and shows error',
+      (tester) async {
+        final mockMealRepo = _MockMealRepository();
+        when(
+          () => mockMealRepo.addMeal(
+            userId: any(named: 'userId'),
+            name: any(named: 'name'),
+            mealType: any(named: 'mealType'),
+            calories: any(named: 'calories'),
+            proteinG: any(named: 'proteinG'),
+            carbsG: any(named: 'carbsG'),
+            fatG: any(named: 'fatG'),
+            quantityAmount: any(named: 'quantityAmount'),
+            quantityUnit: any(named: 'quantityUnit'),
+            notes: any(named: 'notes'),
+            loggedAt: any(named: 'loggedAt'),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        ).thenAnswer(
+          (_) async => const Failure(StorageFailure('Could not save meal.')),
+        );
 
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Meal name'),
-        'Chicken Salad',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Calories (kcal)'),
-        '420',
-      );
-      await tester.tap(find.text('Save meal'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Could not save meal.'), findsOneWidget);
-      expect(find.text('Chicken Salad'), findsOneWidget);
-      expect(find.text('420'), findsOneWidget);
-    });
-
-    testWidgets('WorkoutSessionScreen with unknown id shows Not found and Go back', (tester) async {
-      final mockWorkoutRepo = _MockWorkoutRepository();
-      when(() => mockWorkoutRepo.getWorkoutById('unknown'))
-          .thenAnswer((_) async => null);
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            workoutRepositoryProvider.overrideWithValue(mockWorkoutRepo),
-            currentUserIdProvider.overrideWithValue('u1'),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light,
-            home: const WorkoutSessionScreen(workoutId: 'unknown'),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              mealRepositoryProvider.overrideWithValue(mockMealRepo),
+              currentUserIdProvider.overrideWithValue('u1'),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const MealFormScreen(),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Not found'), findsOneWidget);
-      expect(find.text('Go back'), findsOneWidget);
-    });
+        await tester.enterText(
+          find.byType(TextFormField).at(0),
+          'Chicken Salad',
+        );
+        final calField = find.byType(TextFormField).at(2);
+        await tester.ensureVisible(calField);
+        await tester.enterText(calField, '420');
+        await tester.tap(find.text('Save meal'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Could not save meal.'), findsOneWidget);
+        expect(find.text('Chicken Salad'), findsOneWidget);
+        expect(find.text('420'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'WorkoutSessionScreen with unknown id shows Not found and Go back',
+      (tester) async {
+        final mockWorkoutRepo = _MockWorkoutRepository();
+        when(() => mockWorkoutRepo.getWorkoutById('unknown'))
+            .thenAnswer((_) async => null);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              workoutRepositoryProvider.overrideWithValue(mockWorkoutRepo),
+              currentUserIdProvider.overrideWithValue('u1'),
+            ],
+            child: MaterialApp(
+              theme: AppTheme.light,
+              home: const WorkoutSessionScreen(workoutId: 'unknown'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Not found'), findsOneWidget);
+        expect(find.text('Go back'), findsOneWidget);
+      },
+    );
   });
 }

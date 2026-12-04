@@ -12,11 +12,13 @@ import 'package:daily_vita/data/repositories/workout_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
 import 'package:daily_vita/domain/entities/sync_metadata.dart';
 import 'package:daily_vita/domain/exercise_type.dart';
+import 'package:daily_vita/domain/insight_service.dart';
 import 'package:daily_vita/domain/services/badge_service.dart';
 import 'package:daily_vita/presentation/profile/profile_view_model.dart';
 import 'package:daily_vita/presentation/progress/progress_screen.dart';
 import 'package:daily_vita/presentation/progress/progress_view_model.dart';
 import 'package:daily_vita/providers/app_providers.dart';
+import 'package:daily_vita/providers/wellness_providers.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -322,6 +324,19 @@ void main() {
           syncServiceProvider.overrideWithValue(mockSync),
           profileBodyMetricsProvider
               .overrideWith((_) => Stream.value(const <BodyMetric>[])),
+          weeklySummaryProvider.overrideWith(
+            (_) => Stream.value(
+              const InsightService().buildFromRaw(
+                now: DateTime(2026, 12, 4),
+                meals: const [],
+                waterLogs: const [],
+                sleepLogs: const [],
+                workouts: const [],
+                moods: const [],
+                goals: null,
+              ),
+            ),
+          ),
         ],
         child: MaterialApp(
           theme: AppTheme.light,

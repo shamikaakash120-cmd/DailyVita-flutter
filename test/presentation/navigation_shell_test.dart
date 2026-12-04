@@ -3,6 +3,7 @@ import 'package:daily_vita/data/local/app_database.dart';
 import 'package:daily_vita/data/repositories/auth_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
 import 'package:daily_vita/domain/entities/sync_metadata.dart';
+import 'package:daily_vita/domain/insight_service.dart';
 import 'package:daily_vita/domain/services/wellness_score_service.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
 import 'package:daily_vita/presentation/habits/habits_view_model.dart';
@@ -120,6 +121,22 @@ void main() {
         ),
         routinesStreamProvider.overrideWith((_) => Stream.value(const [])),
         weeklyPlanStreamProvider.overrideWith((_) => Stream.value(const [])),
+        todayPlannedMealsStreamProvider
+            .overrideWith((_) => Stream.value(const [])),
+        isOnlineProvider.overrideWithValue(true),
+        weeklySummaryProvider.overrideWith(
+          (_) => Stream.value(
+            const InsightService().buildFromRaw(
+              now: DateTime(2026, 12, 2, 10, 0),
+              meals: const [],
+              waterLogs: const [],
+              sleepLogs: const [],
+              workouts: const [],
+              moods: const [],
+              goals: null,
+            ),
+          ),
+        ),
         dashboardStateProvider.overrideWith(
           (_) => Stream.value(
             DashboardViewModel.buildState(

@@ -430,6 +430,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.textContaining('Nothing planned for'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
       },
     );
 
@@ -475,6 +478,9 @@ void main() {
         final loggedMeals = await mealRepo.getMealsForDay('u1', today);
         expect(loggedMeals, hasLength(1));
         expect(loggedMeals.first.name, 'Egg Toast');
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(Duration.zero);
       },
     );
 
@@ -507,6 +513,9 @@ void main() {
       final favTop = tester.getTopLeft(find.text('Zebra Shake')).dy;
       final otherTop = tester.getTopLeft(find.text('Alpha Bowl')).dy;
       expect(favTop, lessThan(otherTop));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
     });
   });
 }

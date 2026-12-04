@@ -178,6 +178,8 @@ void main() {
             currentUserIdProvider.overrideWithValue('u1'),
             mealRepositoryProvider.overrideWithValue(mealRepo),
             goalsRepositoryProvider.overrideWithValue(goalsRepo),
+            todayPlannedMealsStreamProvider
+                .overrideWith((_) => Stream.value(const [])),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -203,6 +205,8 @@ void main() {
             currentUserIdProvider.overrideWithValue('u1'),
             mealRepositoryProvider.overrideWithValue(mealRepo),
             goalsRepositoryProvider.overrideWithValue(goalsRepo),
+            todayPlannedMealsStreamProvider
+                .overrideWith((_) => Stream.value(const [])),
           ],
           child: MaterialApp(
             theme: AppTheme.light,
@@ -262,6 +266,8 @@ void main() {
             currentUserIdProvider.overrideWithValue('u1'),
             mealRepositoryProvider.overrideWithValue(mealRepo),
             goalsRepositoryProvider.overrideWithValue(goalsRepo),
+            todayPlannedMealsStreamProvider
+                .overrideWith((_) => Stream.value(const [])),
           ],
           child: MaterialApp(
             theme: AppTheme.light,

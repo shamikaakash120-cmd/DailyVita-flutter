@@ -6,6 +6,7 @@ import 'package:daily_vita/data/local/app_database.dart';
 import 'package:daily_vita/data/repositories/auth_repository.dart';
 import 'package:daily_vita/data/repositories/goals_repository.dart';
 import 'package:daily_vita/data/sync/sync_service.dart';
+import 'package:daily_vita/domain/insight_service.dart';
 import 'package:daily_vita/domain/services/wellness_score_service.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_screen.dart';
 import 'package:daily_vita/presentation/dashboard/dashboard_view_model.dart';
@@ -127,6 +128,21 @@ void main() {
           ),
         ),
         profileGoalsProvider.overrideWith((_) => Stream<UserGoal?>.value(null)),
+        todayPlannedMealsStreamProvider
+            .overrideWith((_) => Stream.value(const [])),
+        weeklySummaryProvider.overrideWith(
+          (_) => Stream.value(
+            const InsightService().buildFromRaw(
+              now: now,
+              meals: const [],
+              waterLogs: const [],
+              sleepLogs: const [],
+              workouts: const [],
+              moods: const [],
+              goals: null,
+            ),
+          ),
+        ),
       ],
       child: MaterialApp(
         theme: AppTheme.light,
