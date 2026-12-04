@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/widgets/offline_banner.dart';
+
 /// Persistent 5-tab bottom navigation shell for DailyVita's core sections.
 class MainShell extends StatelessWidget {
   const MainShell({
@@ -41,7 +43,12 @@ class MainShell extends StatelessWidget {
         }
       },
       child: Scaffold(
-        body: navigationShell,
+        body: Column(
+          children: [
+            const OfflineBanner(),
+            Expanded(child: navigationShell),
+          ],
+        ),
         bottomNavigationBar: Container(
           decoration: BoxDecoration(
             border: Border(

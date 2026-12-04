@@ -79,7 +79,7 @@ class DashboardScreen extends ConsumerWidget {
     );
     final dashboardAsync = ref.watch(dashboardStateProvider);
     final streak = ref.watch(streakProvider).value;
-    final weeklySummary = ref.watch(weeklySummaryProvider).value;
+    final weeklySummaryAsync = ref.watch(weeklySummaryProvider);
 
     ref.listen<AsyncValue<DashboardState>>(dashboardStateProvider, (_, next) {
       final data = next.value;
@@ -165,7 +165,25 @@ class DashboardScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               StaggeredReveal(
                 index: 5,
-                child: _YourWeekCard(summary: weeklySummary),
+                child: weeklySummaryAsync.hasError
+                    ? VitaCard(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Could not load weekly summary.',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () =>
+                                  ref.invalidate(weeklySummaryProvider),
+                              child: const Text('Try again'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : _YourWeekCard(summary: weeklySummaryAsync.value),
               ),
             ],
           ),

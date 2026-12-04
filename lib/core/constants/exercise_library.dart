@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/exercise_type.dart';
+import '../utils/app_logger.dart';
 
 /// Built-in exercise definition with category and sensible defaults.
 class LibraryExercise {
@@ -327,7 +328,13 @@ class RecentExercisesStore {
       if (decoded is List) {
         return decoded.map((e) => e.toString()).toList();
       }
-    } catch (_) {}
+    } catch (error) {
+      AppLogger.instance.warning(
+        'RecentExercisesStore',
+        'Failed to decode recent exercises',
+        error,
+      );
+    }
     return const <String>[];
   }
 

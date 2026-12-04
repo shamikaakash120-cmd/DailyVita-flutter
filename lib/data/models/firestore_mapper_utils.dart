@@ -32,31 +32,55 @@ class FirestoreMapperUtils {
 
   static int parseInt(Object? raw, {int fallback = 0}) {
     if (raw is int) return raw;
-    if (raw is num) return raw.toInt();
-    if (raw is String) return int.tryParse(raw) ?? fallback;
+    if (raw is num) {
+      if (raw.isNaN || raw.isInfinite) return fallback;
+      return raw.toInt();
+    }
+    if (raw is String) return int.tryParse(raw.trim()) ?? fallback;
     return fallback;
   }
 
   static double parseDouble(Object? raw, {double fallback = 0.0}) {
-    if (raw is double) return raw;
-    if (raw is num) return raw.toDouble();
-    if (raw is String) return double.tryParse(raw) ?? fallback;
+    if (raw is double) {
+      return (raw.isNaN || raw.isInfinite) ? fallback : raw;
+    }
+    if (raw is num) {
+      final d = raw.toDouble();
+      return (d.isNaN || d.isInfinite) ? fallback : d;
+    }
+    if (raw is String) {
+      final parsed = double.tryParse(raw.trim());
+      if (parsed == null || parsed.isNaN || parsed.isInfinite) return fallback;
+      return parsed;
+    }
     return fallback;
   }
 
   static int? parseNullableInt(Object? raw) {
     if (raw == null) return null;
     if (raw is int) return raw;
-    if (raw is num) return raw.toInt();
-    if (raw is String) return int.tryParse(raw);
+    if (raw is num) {
+      if (raw.isNaN || raw.isInfinite) return null;
+      return raw.toInt();
+    }
+    if (raw is String) return int.tryParse(raw.trim());
     return null;
   }
 
   static double? parseNullableDouble(Object? raw) {
     if (raw == null) return null;
-    if (raw is double) return raw;
-    if (raw is num) return raw.toDouble();
-    if (raw is String) return double.tryParse(raw);
+    if (raw is double) {
+      return (raw.isNaN || raw.isInfinite) ? null : raw;
+    }
+    if (raw is num) {
+      final d = raw.toDouble();
+      return (d.isNaN || d.isInfinite) ? null : d;
+    }
+    if (raw is String) {
+      final parsed = double.tryParse(raw.trim());
+      if (parsed == null || parsed.isNaN || parsed.isInfinite) return null;
+      return parsed;
+    }
     return null;
   }
 

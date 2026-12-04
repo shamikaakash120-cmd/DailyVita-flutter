@@ -6,6 +6,8 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../utils/app_logger.dart';
+
 /// Hour/minute pair for a daily local reminder.
 class ReminderTime {
   const ReminderTime({required this.hour, required this.minute});
@@ -182,32 +184,55 @@ class NotificationService {
 
   Future<void> init() async {
     if (_initialized) return;
-    tz_data.initializeTimeZones();
     try {
-      final info = await FlutterTimezone.getLocalTimezone();
-      tz.setLocalLocation(tz.getLocation(info.identifier));
-    } catch (_) {
-      tz.setLocalLocation(tz.UTC);
-    }
+      tz_data.initializeTimeZones();
+      try {
+        final info = await FlutterTimezone.getLocalTimezone();
+        tz.setLocalLocation(tz.getLocation(info.identifier));
+      } catch (error) {
+        AppLogger.instance.warning(
+          'NotificationService',
+          'Using UTC timezone fallback',
+          error,
+        );
+        tz.setLocalLocation(tz.UTC);
+      }
 
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const initSettings = InitializationSettings(android: androidSettings);
-    await _plugin.initialize(settings: initSettings);
-    _initialized = true;
+      const androidSettings =
+          AndroidInitializationSettings('@mipmap/ic_launcher');
+      const initSettings = InitializationSettings(android: androidSettings);
+      await _plugin.initialize(settings: initSettings);
+      _initialized = true;
+    } catch (error) {
+      AppLogger.instance.warning(
+        'NotificationService',
+        'Unable to initialize notifications',
+        error,
+      );
+    }
   }
 
   Future<bool> requestPermission() async {
-    if (!_initialized) {
-      await init();
+    try {
+      if (!_initialized) {
+        await init();
+      }
+      if (defaultTargetPlatform != TargetPlatform.android) {
+        return true;
+      }
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null) return false;
+      final granted = await android.requestNotificationsPermission();
+      return granted ?? false;
+    } catch (error) {
+      AppLogger.instance.warning(
+        'NotificationService',
+        'Notification permission request failed',
+        error,
+      );
+      return false;
     }
-    if (defaultTargetPlatform != TargetPlatform.android) {
-      return true;
-    }
-    final android = _plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-    if (android == null) return false;
-    final granted = await android.requestNotificationsPermission();
-    return granted ?? false;
   }
 
   Future<void> scheduleDailyReminder({
@@ -244,29 +269,53 @@ class NotificationService {
       ),
     );
 
-    await _plugin.zonedSchedule(
-      id: id,
-      title: title,
-      body: body,
-      scheduledDate: scheduled,
-      notificationDetails: details,
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      matchDateTimeComponents: DateTimeComponents.time,
-    );
+    try {
+      await _plugin.zonedSchedule(
+        id: id,
+        title: title,
+        body: body,
+        scheduledDate: scheduled,
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        matchDateTimeComponents: DateTimeComponents.time,
+      );
+    } catch (error) {
+      AppLogger.instance.warning(
+        'NotificationService',
+        'Could not schedule reminder $id',
+        error,
+      );
+    }
   }
 
   Future<void> cancel(int id) async {
-    if (!_initialized) {
-      await init();
+    try {
+      if (!_initialized) {
+        await init();
+      }
+      await _plugin.cancel(id: id);
+    } catch (error) {
+      AppLogger.instance.warning(
+        'NotificationService',
+        'Could not cancel reminder $id',
+        error,
+      );
     }
-    await _plugin.cancel(id: id);
   }
 
   Future<void> cancelAll() async {
-    if (!_initialized) {
-      await init();
+    try {
+      if (!_initialized) {
+        await init();
+      }
+      await _plugin.cancelAll();
+    } catch (error) {
+      AppLogger.instance.warning(
+        'NotificationService',
+        'Could not cancel reminders',
+        error,
+      );
     }
-    await _plugin.cancelAll();
   }
 
   /// Applies [settings] by cancelling existing reminders and scheduling active ones.

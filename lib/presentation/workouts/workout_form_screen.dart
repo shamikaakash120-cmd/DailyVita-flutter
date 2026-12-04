@@ -389,9 +389,12 @@ class _WorkoutFormScreenState extends ConsumerState<WorkoutFormScreen> {
               ? const VitaLoader(message: 'Loading workout...')
               : state.loadError != null
               ? VitaErrorView(
+                  title: 'Not found',
                   message: state.loadError!,
                   onRetry: () =>
                       ref.invalidate(workoutFormProvider(widget.workoutId)),
+                  onGoBack: () =>
+                      context.canPop() ? context.pop() : context.go('/home'),
                 )
               : SingleChildScrollView(
                   padding: const EdgeInsets.all(AppConstants.pagePadding),

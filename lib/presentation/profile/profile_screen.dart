@@ -11,6 +11,7 @@ import '../../core/widgets/vita_button.dart';
 import '../../core/widgets/vita_card.dart';
 import '../../core/widgets/vita_sync_chip.dart';
 import '../../core/widgets/vita_text_field.dart';
+import '../../providers/app_providers.dart';
 import 'profile_view_model.dart';
 
 /// Profile & Settings screen for account, daily goals, preferences, sync, and logout.
@@ -248,25 +249,24 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     Text(
                       'Body weight (optional)',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Used only for optional workout calorie estimates.',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color:
-                                Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 14),
                     VitaTextField(
                       label: 'Body weight (${unit.label})',
                       controller: controller,
                       hintText: unit == WeightUnit.kg ? '30-300' : '66-660',
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) return null;
                         final parsed = double.tryParse(v.trim());
@@ -295,21 +295,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                 double.parse(raw),
                                 unit,
                               );
-                        final res =
-                            await ref.read(profileActionsProvider).saveGoals(
-                                  calorieGoal: state.calorieGoal,
-                                  waterGoal: state.waterGoal,
-                                  sleepGoal: state.sleepGoal,
-                                  bodyWeightKg: bwKg,
-                                  updateBodyWeight: true,
-                                );
+                        final res = await ref
+                            .read(profileActionsProvider)
+                            .saveGoals(
+                              calorieGoal: state.calorieGoal,
+                              waterGoal: state.waterGoal,
+                              sleepGoal: state.sleepGoal,
+                              bodyWeightKg: bwKg,
+                              updateBodyWeight: true,
+                            );
                         if (sheetContext.mounted) {
                           Navigator.of(sheetContext).pop();
                         }
                         if (!mounted) return;
                         res.when(
-                          success: (_) =>
-                              _showSnackBar('Body weight updated'),
+                          success: (_) => _showSnackBar('Body weight updated'),
                           failure: (e) =>
                               _showSnackBar(e.message, isError: true),
                         );
@@ -437,8 +437,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       text: initialDisplay == null
           ? ''
           : (initialDisplay == initialDisplay.roundToDouble()
-              ? '${initialDisplay.toInt()}'
-              : initialDisplay.toStringAsFixed(1)),
+                ? '${initialDisplay.toInt()}'
+                : initialDisplay.toStringAsFixed(1)),
     );
     var selectedDate = DateTime.now();
     var submitted = false;
@@ -469,17 +469,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   children: [
                     Text(
                       'Log weight',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 12),
                     VitaTextField(
                       label: 'Weight (${unit.label})',
                       controller: controller,
-                      hintText: unit == WeightUnit.kg ? 'e.g. 70.5' : 'e.g. 155',
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
+                      hintText: unit == WeightUnit.kg
+                          ? 'e.g. 70.5'
+                          : 'e.g. 155',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       validator: (v) =>
                           FormValidators.requiredBodyWeight(v, unit),
                     ),
@@ -489,8 +491,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         final now = DateTime.now();
                         final picked = await showDatePicker(
                           context: context,
-                          initialDate:
-                              selectedDate.isAfter(now) ? now : selectedDate,
+                          initialDate: selectedDate.isAfter(now)
+                              ? now
+                              : selectedDate,
                           firstDate: DateTime(2020),
                           lastDate: now,
                         );
@@ -986,11 +989,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${state.syncState.pendingCount} pending changes',
+                    '${state.syncState.pendingCount} pending changes'
+                    '${state.syncState.failedCount > 0 ? ' • ${state.syncState.failedCount} failed' : ''}',
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                      color: state.syncState.failedCount > 0
+                          ? colors.error
+                          : colors.onSurfaceVariant,
                     ),
                   ),
+                  if (state.syncState.lastError != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      state.syncState.lastError!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.error,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   VitaButton(
                     label: 'Sync now',
@@ -998,6 +1013,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     isLoading: _isSyncing,
                     onPressed: _isSyncing ? null : _onSyncNow,
                   ),
+                  if (state.syncState.failedCount > 0) ...[
+                    const SizedBox(height: 8),
+                    VitaButton(
+                      label: 'Retry failed items',
+                      icon: Icons.refresh_outlined,
+                      variant: VitaButtonVariant.outlined,
+                      isLoading: _isSyncing,
+                      onPressed: _isSyncing
+                          ? null
+                          : () => ref
+                                .read(syncServiceProvider)
+                                .retryFailedItems(),
+                    ),
+                  ],
                 ],
               ),
             ),

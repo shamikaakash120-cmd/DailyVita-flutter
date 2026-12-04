@@ -10,12 +10,16 @@ class VitaErrorView extends StatelessWidget {
     required this.message,
     this.onRetry,
     this.retryLabel = 'Try again',
+    this.onGoBack,
+    this.goBackLabel = 'Go back',
   });
 
   final String title;
   final String message;
   final VoidCallback? onRetry;
   final String retryLabel;
+  final VoidCallback? onGoBack;
+  final String goBackLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -48,14 +52,30 @@ class VitaErrorView extends StatelessWidget {
                   color: colors.onSurfaceVariant,
                 ),
               ),
-              if (onRetry != null) ...[
+              if (onRetry != null || onGoBack != null) ...[
                 const SizedBox(height: 16),
-                VitaButton(
-                  label: retryLabel,
-                  icon: Icons.refresh,
-                  variant: VitaButtonVariant.outlined,
-                  fullWidth: false,
-                  onPressed: onRetry,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    if (onRetry != null)
+                      VitaButton(
+                        label: retryLabel,
+                        icon: Icons.refresh,
+                        variant: VitaButtonVariant.outlined,
+                        fullWidth: false,
+                        onPressed: onRetry,
+                      ),
+                    if (onGoBack != null)
+                      VitaButton(
+                        label: goBackLabel,
+                        icon: Icons.arrow_back,
+                        variant: VitaButtonVariant.outlined,
+                        fullWidth: false,
+                        onPressed: onGoBack,
+                      ),
+                  ],
                 ),
               ],
             ],

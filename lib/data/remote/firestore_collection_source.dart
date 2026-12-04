@@ -10,6 +10,8 @@ abstract class FirestoreCollectionSource {
   final FirebaseFirestore _firestore;
   final String collectionName;
 
+  static const Duration _remoteTimeout = Duration(seconds: 15);
+
   CollectionReference<Map<String, dynamic>> collectionForUser(String userId) {
     return _firestore.collection('users').doc(userId).collection(collectionName);
   }
@@ -23,7 +25,7 @@ abstract class FirestoreCollectionSource {
     }
 
     final docRef = collectionForUser(userId).doc(id);
-    final snapshot = await docRef.get();
+    final snapshot = await docRef.get().timeout(_remoteTimeout);
     final localUpdatedAt =
         FirestoreMapperUtils.parseTimestamp(data['updatedAt']).toUtc();
 
@@ -36,7 +38,7 @@ abstract class FirestoreCollectionSource {
       }
     }
 
-    await docRef.set(data, SetOptions(merge: true));
+    await docRef.set(data, SetOptions(merge: true)).timeout(_remoteTimeout);
   }
 
   /// Marks the remote document [id] as soft-deleted with a fresh `updatedAt`.
@@ -47,15 +49,18 @@ abstract class FirestoreCollectionSource {
   }) async {
     final timestamp =
         FirestoreMapperUtils.toTimestamp(deletedAt ?? DateTime.now());
-    await collectionForUser(userId).doc(id).set(
-      {
-        'id': id,
-        'userId': userId,
-        'isDeleted': true,
-        'updatedAt': timestamp,
-      },
-      SetOptions(merge: true),
-    );
+    await collectionForUser(userId)
+        .doc(id)
+        .set(
+          {
+            'id': id,
+            'userId': userId,
+            'isDeleted': true,
+            'updatedAt': timestamp,
+          },
+          SetOptions(merge: true),
+        )
+        .timeout(_remoteTimeout);
   }
 
   /// Fetches all documents modified strictly after [since], ordered by `updatedAt`.
@@ -66,7 +71,8 @@ abstract class FirestoreCollectionSource {
     final snapshot = await collectionForUser(userId)
         .where('updatedAt', isGreaterThan: FirestoreMapperUtils.toTimestamp(since))
         .orderBy('updatedAt')
-        .get();
+        .get()
+        .timeout(_remoteTimeout);
 
     return snapshot.docs.map((doc) => doc.data()).toList();
   }

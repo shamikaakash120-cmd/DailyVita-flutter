@@ -29,21 +29,21 @@ class SelectedPlannerDateNotifier extends Notifier<DateTime> {
 }
 
 final NotifierProvider<SelectedPlannerDateNotifier, DateTime>
-    selectedPlannerDateProvider =
+selectedPlannerDateProvider =
     NotifierProvider<SelectedPlannerDateNotifier, DateTime>(
-  SelectedPlannerDateNotifier.new,
-);
+      SelectedPlannerDateNotifier.new,
+    );
 
 /// Watches planned meals for the currently selected day in [MealPlannerScreen].
 final StreamProvider<List<PlannedMeal>> plannerDayMealsProvider =
     StreamProvider<List<PlannedMeal>>((ref) {
-  final userId = ref.watch(currentUserIdProvider);
-  final selectedDate = ref.watch(selectedPlannerDateProvider);
-  if (userId == null) return Stream<List<PlannedMeal>>.value(const []);
-  return ref
-      .watch(plannedMealRepositoryProvider)
-      .watchPlannedMealsForDay(userId, selectedDate);
-});
+      final userId = ref.watch(currentUserIdProvider);
+      final selectedDate = ref.watch(selectedPlannerDateProvider);
+      if (userId == null) return Stream<List<PlannedMeal>>.value(const []);
+      return ref
+          .watch(plannedMealRepositoryProvider)
+          .watchPlannedMealsForDay(userId, selectedDate);
+    });
 
 /// Meal planner screen (`/food/plan`) with 7-day strip, goal comparison,
 /// copy day, plan from yesterday, and one-tap logging.
@@ -135,12 +135,12 @@ class MealPlannerScreen extends ConsumerWidget {
                           onPressed: userId == null || meals.isEmpty
                               ? null
                               : () => _showCopyDayDialog(
-                                    context,
-                                    ref,
-                                    userId: userId,
-                                    sourceDay: selectedDate,
-                                    weekDays: weekDays,
-                                  ),
+                                  context,
+                                  ref,
+                                  userId: userId,
+                                  sourceDay: selectedDate,
+                                  weekDays: weekDays,
+                                ),
                           icon: const Icon(Icons.copy_outlined, size: 18),
                           label: const Text('Copy day'),
                         ),
@@ -148,11 +148,11 @@ class MealPlannerScreen extends ConsumerWidget {
                           onPressed: userId == null
                               ? null
                               : () => _planFromYesterday(
-                                    context,
-                                    ref,
-                                    userId: userId,
-                                    targetDay: selectedDate,
-                                  ),
+                                  context,
+                                  ref,
+                                  userId: userId,
+                                  targetDay: selectedDate,
+                                ),
                           icon: const Icon(Icons.history_outlined, size: 18),
                           label: const Text("Plan from yesterday's meals"),
                         ),
@@ -162,14 +162,12 @@ class MealPlannerScreen extends ConsumerWidget {
                     if (meals.isEmpty)
                       VitaEmptyState(
                         icon: Icons.event_note_outlined,
-                        title: 'Nothing planned for ${DateFormat('EEE, d MMM').format(selectedDate)}',
-                        message:
-                            'Add meals to plan your calories and macros ahead, or copy from yesterday.',
+                        title:
+                            'Nothing planned for ${DateFormat('EEE, d MMM').format(selectedDate)}',
+                        message: 'Add meals to plan your calories and macros ahead, or copy from yesterday.',
                         actionLabel: 'Plan a meal',
-                        onAction: () => context.push(
-                          '/food/plan/new',
-                          extra: selectedDate,
-                        ),
+                        onAction: () =>
+                            context.push('/food/plan/new', extra: selectedDate),
                       )
                     else
                       for (final type in MealType.values)
@@ -217,9 +215,8 @@ class MealPlannerScreen extends ConsumerWidget {
           );
       },
       failure: (err) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       },
     );
   }
@@ -247,9 +244,8 @@ class MealPlannerScreen extends ConsumerWidget {
           );
       },
       failure: (err) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       },
     );
   }
@@ -283,13 +279,14 @@ class MealPlannerScreen extends ConsumerWidget {
     res.when(
       success: (count) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Added $count planned meal(s) from yesterday')),
+          SnackBar(
+            content: Text('Added $count planned meal(s) from yesterday'),
+          ),
         );
       },
       failure: (err) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       },
     );
   }
@@ -320,7 +317,9 @@ class MealPlannerScreen extends ConsumerWidget {
                 ListTile(
                   leading: const Icon(Icons.date_range_outlined),
                   title: const Text('Copy to next 6 days'),
-                  subtitle: const Text('Applies this plan to the rest of the week'),
+                  subtitle: const Text(
+                    'Applies this plan to the rest of the week',
+                  ),
                   onTap: () => Navigator.of(dialogContext).pop(
                     List<DateTime>.generate(
                       6,
@@ -374,11 +373,9 @@ class MealPlannerScreen extends ConsumerWidget {
 
     if (confirmed != true || !context.mounted) return;
 
-    final res = await ref.read(plannedMealRepositoryProvider).copyDayPlan(
-          userId: userId,
-          sourceDay: sourceDay,
-          targetDays: choice,
-        );
+    final res = await ref
+        .read(plannedMealRepositoryProvider)
+        .copyDayPlan(userId: userId, sourceDay: sourceDay, targetDays: choice);
     if (!context.mounted) return;
     res.when(
       success: (count) {
@@ -387,9 +384,8 @@ class MealPlannerScreen extends ConsumerWidget {
         );
       },
       failure: (err) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err.message)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(err.message)));
       },
     );
   }
@@ -414,7 +410,7 @@ class _SevenDayStrip extends StatelessWidget {
     final colors = theme.colorScheme;
 
     return SizedBox(
-      height: 80,
+      height: 88,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(
           horizontal: AppConstants.pagePadding,
@@ -433,7 +429,7 @@ class _SevenDayStrip extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             child: Container(
               width: 56,
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 6),
               decoration: BoxDecoration(
                 color: isSelected
                     ? colors.primary
@@ -454,8 +450,8 @@ class _SevenDayStrip extends StatelessWidget {
                       color: isSelected
                           ? colors.onPrimary
                           : (isToday
-                              ? colors.primary
-                              : colors.onSurfaceVariant),
+                                ? colors.primary
+                                : colors.onSurfaceVariant),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -554,11 +550,11 @@ class _PlannedMealSection extends StatelessWidget {
   final ValueChanged<PlannedMeal> onDeleteMeal;
 
   String get _sectionTitle => switch (type) {
-        MealType.breakfast => 'Breakfast',
-        MealType.lunch => 'Lunch',
-        MealType.dinner => 'Dinner',
-        MealType.snack => 'Snack',
-      };
+    MealType.breakfast => 'Breakfast',
+    MealType.lunch => 'Lunch',
+    MealType.dinner => 'Dinner',
+    MealType.snack => 'Snack',
+  };
 
   String _formatTitle(PlannedMeal meal) {
     final amount = meal.quantityAmount;
@@ -601,8 +597,9 @@ class _PlannedMealSection extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   decoration: BoxDecoration(
                     color: colors.error,
-                    borderRadius:
-                        BorderRadius.circular(AppConstants.cardRadius),
+                    borderRadius: BorderRadius.circular(
+                      AppConstants.cardRadius,
+                    ),
                   ),
                   child: Icon(Icons.delete_outline, color: colors.onError),
                 ),

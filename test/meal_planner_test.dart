@@ -64,54 +64,69 @@ void main() {
       );
     }
 
-    test('summarizes plan totals, goal comparison hints, and next unlogged meal', () {
-      final validGoals = UserGoal(
-        id: 'g1',
-        userId: 'u1',
-        calorieGoal: 2000,
-        waterGoal: 8,
-        sleepGoal: 8.0,
-        bodyWeightKg: 70,
-        proteinGoalG: 140,
-        carbsGoalG: 200,
-        fatGoalG: 60,
-        onboardingDone: true,
-        createdAt: baseTime,
-        updatedAt: baseTime,
-        isDeleted: false,
-        syncStatus: SyncStatus.synced,
-      );
+    test(
+      'summarizes plan totals, goal comparison hints, and next unlogged meal',
+      () {
+        final validGoals = UserGoal(
+          id: 'g1',
+          userId: 'u1',
+          calorieGoal: 2000,
+          waterGoal: 8,
+          sleepGoal: 8.0,
+          bodyWeightKg: 70,
+          proteinGoalG: 140,
+          carbsGoalG: 200,
+          fatGoalG: 60,
+          onboardingDone: true,
+          createdAt: baseTime,
+          updatedAt: baseTime,
+          isDeleted: false,
+          syncStatus: SyncStatus.synced,
+        );
 
-      // Under 85% (< 1700): 1680 -> "About 320 kcal under your goal"
-      final under = MealPlannerCalculator.summarizeDay(
-        meals: [makePlanned('1', calories: 1680)],
-        goals: validGoals,
-      );
-      expect(under.totalCalories, 1680);
-      expect(under.goalHint, 'About 320 kcal under your goal');
+        // Under 85% (< 1700): 1680 -> "About 320 kcal under your goal"
+        final under = MealPlannerCalculator.summarizeDay(
+          meals: [makePlanned('1', calories: 1680)],
+          goals: validGoals,
+        );
+        expect(under.totalCalories, 1680);
+        expect(under.goalHint, 'About 320 kcal under your goal');
 
-      // Within 85-115% (1900) -> no hint
-      final onTarget = MealPlannerCalculator.summarizeDay(
-        meals: [makePlanned('1', calories: 1900)],
-        goals: validGoals,
-      );
-      expect(onTarget.goalHint, isNull);
+        // Within 85-115% (1900) -> no hint
+        final onTarget = MealPlannerCalculator.summarizeDay(
+          meals: [makePlanned('1', calories: 1900)],
+          goals: validGoals,
+        );
+        expect(onTarget.goalHint, isNull);
 
-      // Over 115% (> 2300): 2450 -> "About 450 kcal over your goal"
-      final over = MealPlannerCalculator.summarizeDay(
-        meals: [makePlanned('1', calories: 2450)],
-        goals: validGoals,
-      );
-      expect(over.goalHint, 'About 450 kcal over your goal');
+        // Over 115% (> 2300): 2450 -> "About 450 kcal over your goal"
+        final over = MealPlannerCalculator.summarizeDay(
+          meals: [makePlanned('1', calories: 2450)],
+          goals: validGoals,
+        );
+        expect(over.goalHint, 'About 450 kcal over your goal');
 
-      // Next unlogged meal orders by MealType slot
-      final next = MealPlannerCalculator.nextUnloggedMeal([
-        makePlanned('d', type: MealType.dinner, status: PlannedMealStatus.planned),
-        makePlanned('b', type: MealType.breakfast, status: PlannedMealStatus.logged),
-        makePlanned('l', type: MealType.lunch, status: PlannedMealStatus.planned),
-      ]);
-      expect(next?.id, 'l');
-    });
+        // Next unlogged meal orders by MealType slot
+        final next = MealPlannerCalculator.nextUnloggedMeal([
+          makePlanned(
+            'd',
+            type: MealType.dinner,
+            status: PlannedMealStatus.planned,
+          ),
+          makePlanned(
+            'b',
+            type: MealType.breakfast,
+            status: PlannedMealStatus.logged,
+          ),
+          makePlanned(
+            'l',
+            type: MealType.lunch,
+            status: PlannedMealStatus.planned,
+          ),
+        ]);
+        expect(next?.id, 'l');
+      },
+    );
 
     test('CustomFoodRepository validates caloriesPer100 and defaultAmount', () {
       expect(
@@ -199,11 +214,7 @@ void main() {
 
     setUp(() {
       db = AppDatabase(NativeDatabase.memory());
-      planRepo = PlannedMealRepository(
-        db,
-        PlannedMealsDao(db),
-        MealsDao(db),
-      );
+      planRepo = PlannedMealRepository(db, PlannedMealsDao(db), MealsDao(db));
       mealRepo = MealRepository(MealsDao(db));
     });
 
@@ -211,75 +222,81 @@ void main() {
       await db.close();
     });
 
-    test('logPlannedMeal creates 1 meal and marks plan logged; undo reverts both', () async {
-      final today = DateTime(2026, 12, 4);
-      final addRes = await planRepo.addPlannedMeal(
-        userId: 'u1',
-        plannedDate: today,
-        mealType: MealType.lunch,
-        name: 'Chicken Bowl',
-        calories: 520,
-        proteinG: 42,
-        carbsG: 48,
-        fatG: 14,
-        quantityAmount: 300,
-        quantityUnit: MealQuantityUnit.g,
-      );
-      final plannedId = addRes.when(success: (id) => id, failure: (_) => '');
-      expect(plannedId, isNotEmpty);
+    test(
+      'logPlannedMeal creates 1 meal and marks plan logged; undo reverts both',
+      () async {
+        final today = DateTime(2026, 12, 4);
+        final addRes = await planRepo.addPlannedMeal(
+          userId: 'u1',
+          plannedDate: today,
+          mealType: MealType.lunch,
+          name: 'Chicken Bowl',
+          calories: 520,
+          proteinG: 42,
+          carbsG: 48,
+          fatG: 14,
+          quantityAmount: 300,
+          quantityUnit: MealQuantityUnit.g,
+        );
+        final plannedId = addRes.when(success: (id) => id, failure: (_) => '');
+        expect(plannedId, isNotEmpty);
 
-      final planned = (await planRepo.getById(plannedId))!;
-      final logRes = await planRepo.logPlannedMeal(
-        planned,
-        loggedAt: DateTime(2026, 12, 4, 12, 30),
-      );
-      final logged = logRes.when(success: (r) => r, failure: (_) => null)!;
+        final planned = (await planRepo.getById(plannedId))!;
+        final logRes = await planRepo.logPlannedMeal(
+          planned,
+          loggedAt: DateTime(2026, 12, 4, 12, 30),
+        );
+        final logged = logRes.when(success: (r) => r, failure: (_) => null)!;
 
-      final updatedPlan = (await planRepo.getById(plannedId))!;
-      expect(updatedPlan.status, PlannedMealStatus.logged);
-      expect(updatedPlan.loggedMealId, logged.loggedMealId);
+        final updatedPlan = (await planRepo.getById(plannedId))!;
+        expect(updatedPlan.status, PlannedMealStatus.logged);
+        expect(updatedPlan.loggedMealId, logged.loggedMealId);
 
-      final mealsToday = await mealRepo.getMealsForDay('u1', today);
-      expect(mealsToday, hasLength(1));
-      expect(mealsToday.first.name, 'Chicken Bowl');
+        final mealsToday = await mealRepo.getMealsForDay('u1', today);
+        expect(mealsToday, hasLength(1));
+        expect(mealsToday.first.name, 'Chicken Bowl');
 
-      // Undo reverts both
-      await planRepo.undoLogPlannedMeal(logged);
-      final revertedPlan = (await planRepo.getById(plannedId))!;
-      expect(revertedPlan.status, PlannedMealStatus.planned);
-      expect(revertedPlan.loggedMealId, isNull);
+        // Undo reverts both
+        await planRepo.undoLogPlannedMeal(logged);
+        final revertedPlan = (await planRepo.getById(plannedId))!;
+        expect(revertedPlan.status, PlannedMealStatus.planned);
+        expect(revertedPlan.loggedMealId, isNull);
 
-      final mealsAfterUndo = await mealRepo.getMealsForDay('u1', today);
-      expect(mealsAfterUndo, isEmpty);
-    });
+        final mealsAfterUndo = await mealRepo.getMealsForDay('u1', today);
+        expect(mealsAfterUndo, isEmpty);
+      },
+    );
 
-    test('copyDayPlan copies planned meals to target days as planned', () async {
-      final day1 = DateTime(2026, 12, 4);
-      final day2 = DateTime(2026, 12, 5);
-      final day3 = DateTime(2026, 12, 6);
+    test(
+      'copyDayPlan copies planned meals to target days as planned',
+      () async {
+        final day1 = DateTime(2026, 12, 4);
+        final day2 = DateTime(2026, 12, 5);
+        final day3 = DateTime(2026, 12, 6);
 
-      await planRepo.addPlannedMeal(
-        userId: 'u1',
-        plannedDate: day1,
-        mealType: MealType.breakfast,
-        name: 'Oatmeal',
-        calories: 320,
-      );
+        await planRepo.addPlannedMeal(
+          userId: 'u1',
+          plannedDate: day1,
+          mealType: MealType.breakfast,
+          name: 'Oatmeal',
+          calories: 320,
+        );
 
-      final copyRes = await planRepo.copyDayPlan(
-        userId: 'u1',
-        sourceDay: day1,
-        targetDays: [day2, day3],
-      );
-      expect(copyRes.when(success: (c) => c, failure: (_) => 0), 2);
+        final copyRes = await planRepo.copyDayPlan(
+          userId: 'u1',
+          sourceDay: day1,
+          targetDays: [day2, day3],
+        );
+        expect(copyRes.when(success: (c) => c, failure: (_) => 0), 2);
 
-      final day2Meals = await planRepo.getPlannedMealsForDay('u1', day2);
-      final day3Meals = await planRepo.getPlannedMealsForDay('u1', day3);
-      expect(day2Meals, hasLength(1));
-      expect(day2Meals.first.name, 'Oatmeal');
-      expect(day2Meals.first.status, PlannedMealStatus.planned);
-      expect(day3Meals, hasLength(1));
-    });
+        final day2Meals = await planRepo.getPlannedMealsForDay('u1', day2);
+        final day3Meals = await planRepo.getPlannedMealsForDay('u1', day3);
+        expect(day2Meals, hasLength(1));
+        expect(day2Meals.first.name, 'Oatmeal');
+        expect(day2Meals.first.status, PlannedMealStatus.planned);
+        expect(day3Meals, hasLength(1));
+      },
+    );
 
     test('migrates v6 database to v7 preserving meals and creating planned_meals & custom_foods', () async {
       final rawDb = sqlite3.sqlite3.openInMemory();
@@ -394,67 +411,72 @@ void main() {
           mealRepositoryProvider.overrideWithValue(mealRepo),
           profileGoalsProvider.overrideWith((ref) => Stream.value(null)),
         ],
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: child,
-        ),
+        child: MaterialApp(theme: AppTheme.light, home: child),
       );
     }
 
-    testWidgets('empty plan shows helpful empty state and 7-day strip selects days', (tester) async {
-      await tester.pumpWidget(wrapWithApp(const MealPlannerScreen()));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'empty plan shows helpful empty state and 7-day strip selects days',
+      (tester) async {
+        await tester.pumpWidget(wrapWithApp(const MealPlannerScreen()));
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('Nothing planned for'), findsOneWidget);
-      expect(find.text('Plan a meal'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('Nothing planned for'), findsOneWidget);
+        expect(find.text('Plan a meal'), findsAtLeastNWidgets(1));
 
-      // Tap tomorrow in the 7-day strip
-      final tomorrow = DateTime.now().add(const Duration(days: 1));
-      await tester.tap(find.text('${tomorrow.day}').first);
-      await tester.pumpAndSettle();
+        // Tap tomorrow in the 7-day strip
+        final tomorrow = DateTime.now().add(const Duration(days: 1));
+        await tester.tap(find.text('${tomorrow.day}').first);
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining('Nothing planned for'), findsOneWidget);
-    });
+        expect(find.textContaining('Nothing planned for'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Log it updates planned meal to Logged and Copy day shows confirmation', (tester) async {
-      final today = DateTime.now();
-      await planRepo.addPlannedMeal(
-        userId: 'u1',
-        plannedDate: today,
-        mealType: MealType.breakfast,
-        name: 'Egg Toast',
-        calories: 340,
-        proteinG: 18,
-        carbsG: 30,
-        fatG: 14,
-      );
+    testWidgets(
+      'Log it updates planned meal to Logged and Copy day shows confirmation',
+      (tester) async {
+        final today = DateTime.now();
+        await planRepo.addPlannedMeal(
+          userId: 'u1',
+          plannedDate: today,
+          mealType: MealType.breakfast,
+          name: 'Egg Toast',
+          calories: 340,
+          proteinG: 18,
+          carbsG: 30,
+          fatG: 14,
+        );
 
-      await tester.pumpWidget(wrapWithApp(const MealPlannerScreen()));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(wrapWithApp(const MealPlannerScreen()));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Egg Toast'), findsOneWidget);
-      expect(find.text('Log it'), findsOneWidget);
+        expect(find.text('Egg Toast'), findsOneWidget);
+        expect(find.text('Log it'), findsOneWidget);
 
-      // Tap Copy day -> Copy to next 6 days -> Confirm
-      await tester.tap(find.text('Copy day'));
-      await tester.pumpAndSettle();
-      expect(find.text('Copy to next 6 days'), findsOneWidget);
-      await tester.tap(find.text('Copy to next 6 days'));
-      await tester.pumpAndSettle();
-      expect(find.text('Confirm copy'), findsOneWidget);
-      await tester.tap(find.text('Copy'));
-      await tester.pumpAndSettle();
+        // Tap Copy day -> Copy to next 6 days -> Confirm
+        await tester.tap(find.text('Copy day'));
+        await tester.pumpAndSettle();
+        expect(find.text('Copy to next 6 days'), findsOneWidget);
+        await tester.tap(find.text('Copy to next 6 days'));
+        await tester.pumpAndSettle();
+        expect(find.text('Confirm copy'), findsOneWidget);
+        await tester.tap(find.text('Copy'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
 
-      // Now tap Log it
-      await tester.tap(find.text('Log it'));
-      await tester.pumpAndSettle();
-      expect(find.text('Logged'), findsOneWidget);
-      expect(find.text('Undo'), findsOneWidget);
+        // Now tap Log it
+        await tester.tap(find.text('Log it'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Logged'), findsOneWidget);
+        expect(find.text('Undo'), findsOneWidget);
 
-      final loggedMeals = await mealRepo.getMealsForDay('u1', today);
-      expect(loggedMeals, hasLength(1));
-      expect(loggedMeals.first.name, 'Egg Toast');
-    });
+        final loggedMeals = await mealRepo.getMealsForDay('u1', today);
+        expect(loggedMeals, hasLength(1));
+        expect(loggedMeals.first.name, 'Egg Toast');
+      },
+    );
 
     testWidgets('favorites appear first in FoodPickerSheet', (tester) async {
       await foodRepo.addCustomFood(

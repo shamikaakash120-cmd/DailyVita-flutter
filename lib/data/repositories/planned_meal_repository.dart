@@ -38,6 +38,7 @@ class PlannedMealRepository {
   final MealsDao _mealsDao;
   final Uuid _uuid;
   final Future<void> Function()? _onSyncRequested;
+  final Set<String> _inFlightLogIds = <String>{};
 
   Stream<List<PlannedMeal>> watchPlannedMealsForDay(
     String userId,
@@ -223,68 +224,78 @@ class PlannedMealRepository {
     PlannedMeal plannedMeal, {
     DateTime? loggedAt,
   }) async {
+    if (_inFlightLogIds.contains(plannedMeal.id)) {
+      return const Failure(
+        ValidationFailure('Logging is already in progress.'),
+      );
+    }
     if (plannedMeal.status == PlannedMealStatus.logged &&
         plannedMeal.loggedMealId != null) {
-      return Failure(
-        const ValidationException('This planned meal is already logged.'),
+      return const Failure(
+        ValidationFailure('This planned meal is already logged.'),
       );
     }
 
+    _inFlightLogIds.add(plannedMeal.id);
     final mealId = _uuid.v4();
     final now = loggedAt ?? DateTime.now();
 
-    return guardLocalWrite(
-      write: () async {
-        await _db.transaction(() async {
-          await _mealsDao.insertMeal(
-            MealsCompanion.insert(
-              id: mealId,
-              userId: plannedMeal.userId,
-              name: plannedMeal.name,
-              mealType: plannedMeal.mealType,
-              calories: plannedMeal.calories < 1 ? 1 : plannedMeal.calories,
-              proteinG: Value(plannedMeal.proteinG),
-              carbsG: Value(plannedMeal.carbsG),
-              fatG: Value(plannedMeal.fatG),
-              quantityAmount: Value(plannedMeal.quantityAmount),
-              quantityUnit: Value(plannedMeal.quantityUnit),
-              loggedAt: now,
-              createdAt: now,
-              updatedAt: now,
-              syncStatus: const Value(SyncStatus.pending),
-            ),
-          );
+    try {
+      return await guardLocalWrite(
+        write: () async {
+          await _db.transaction(() async {
+            await _mealsDao.insertMeal(
+              MealsCompanion.insert(
+                id: mealId,
+                userId: plannedMeal.userId,
+                name: plannedMeal.name,
+                mealType: plannedMeal.mealType,
+                calories: plannedMeal.calories < 1 ? 1 : plannedMeal.calories,
+                proteinG: Value(plannedMeal.proteinG),
+                carbsG: Value(plannedMeal.carbsG),
+                fatG: Value(plannedMeal.fatG),
+                quantityAmount: Value(plannedMeal.quantityAmount),
+                quantityUnit: Value(plannedMeal.quantityUnit),
+                loggedAt: now,
+                createdAt: now,
+                updatedAt: now,
+                syncStatus: const Value(SyncStatus.pending),
+              ),
+            );
 
-          await _plannedDao.updatePlannedMeal(
-            PlannedMealsCompanion(
-              id: Value(plannedMeal.id),
-              userId: Value(plannedMeal.userId),
-              plannedDate: Value(plannedMeal.plannedDate),
-              mealType: Value(plannedMeal.mealType),
-              name: Value(plannedMeal.name),
-              quantityAmount: Value(plannedMeal.quantityAmount),
-              quantityUnit: Value(plannedMeal.quantityUnit),
-              calories: Value(plannedMeal.calories),
-              proteinG: Value(plannedMeal.proteinG),
-              carbsG: Value(plannedMeal.carbsG),
-              fatG: Value(plannedMeal.fatG),
-              status: const Value(PlannedMealStatus.logged),
-              loggedMealId: Value(mealId),
-              createdAt: Value(plannedMeal.createdAt),
-              updatedAt: Value(now),
-              isDeleted: Value(plannedMeal.isDeleted),
-              syncStatus: const Value(SyncStatus.pending),
-            ),
+            await _plannedDao.updatePlannedMeal(
+              PlannedMealsCompanion(
+                id: Value(plannedMeal.id),
+                userId: Value(plannedMeal.userId),
+                plannedDate: Value(plannedMeal.plannedDate),
+                mealType: Value(plannedMeal.mealType),
+                name: Value(plannedMeal.name),
+                quantityAmount: Value(plannedMeal.quantityAmount),
+                quantityUnit: Value(plannedMeal.quantityUnit),
+                calories: Value(plannedMeal.calories),
+                proteinG: Value(plannedMeal.proteinG),
+                carbsG: Value(plannedMeal.carbsG),
+                fatG: Value(plannedMeal.fatG),
+                status: const Value(PlannedMealStatus.logged),
+                loggedMealId: Value(mealId),
+                createdAt: Value(plannedMeal.createdAt),
+                updatedAt: Value(now),
+                isDeleted: Value(plannedMeal.isDeleted),
+                syncStatus: const Value(SyncStatus.pending),
+              ),
+            );
+          });
+          return LogPlannedMealResult(
+            plannedMealId: plannedMeal.id,
+            loggedMealId: mealId,
           );
-        });
-        return LogPlannedMealResult(
-          plannedMealId: plannedMeal.id,
-          loggedMealId: mealId,
-        );
-      },
-      onSyncTrigger: _onSyncRequested,
-      errorMessage: 'Unable to log planned meal locally.',
-    );
+        },
+        onSyncTrigger: _onSyncRequested,
+        errorMessage: 'Unable to log planned meal locally.',
+      );
+    } finally {
+      _inFlightLogIds.remove(plannedMeal.id);
+    }
   }
 
   /// Reverts a one-tap log: soft-deletes the created [Meal] and resets the

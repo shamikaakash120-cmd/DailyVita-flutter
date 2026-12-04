@@ -5,6 +5,10 @@ import 'package:drift/drift.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/errors/app_exception.dart';
+import '../../core/errors/error_mapper.dart';
+import '../../core/errors/error_messages.dart';
+import '../../core/utils/app_logger.dart';
+import '../../domain/entities/sync_metadata.dart';
 import '../local/app_database.dart';
 import '../models/body_metric_model.dart';
 import '../models/custom_food_model.dart';
@@ -46,27 +50,35 @@ class SyncState {
   const SyncState({
     this.status = SyncStatusPhase.idle,
     this.pendingCount = 0,
+    this.failedCount = 0,
     this.lastSyncedAt,
     this.lastError,
+    this.sessionExpired = false,
   });
 
   final SyncStatusPhase status;
   final int pendingCount;
+  final int failedCount;
   final DateTime? lastSyncedAt;
   final String? lastError;
+  final bool sessionExpired;
 
   SyncState copyWith({
     SyncStatusPhase? status,
     int? pendingCount,
+    int? failedCount,
     DateTime? lastSyncedAt,
     String? lastError,
+    bool? sessionExpired,
     bool clearError = false,
   }) {
     return SyncState(
       status: status ?? this.status,
       pendingCount: pendingCount ?? this.pendingCount,
+      failedCount: failedCount ?? this.failedCount,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       lastError: clearError ? null : (lastError ?? this.lastError),
+      sessionExpired: sessionExpired ?? this.sessionExpired,
     );
   }
 }
@@ -128,6 +140,7 @@ class SyncService {
 
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   bool _isSyncing = false;
+  bool _hadRecordFailure = false;
   SyncState _state = const SyncState();
 
   SyncState get state => _state;
@@ -167,42 +180,102 @@ class SyncService {
     return results.any((r) => r != ConnectivityResult.none);
   }
 
-  /// Refreshes `pendingCount` from local Drift tables for the active user.
+  /// Refreshes `pendingCount` and `failedCount` from local Drift tables for the active user.
   Future<int> refreshPendingCount() async {
     final userId = _currentUserId();
     if (userId == null || userId.isEmpty) {
-      _emit(_state.copyWith(pendingCount: 0));
+      _emit(_state.copyWith(pendingCount: 0, failedCount: 0));
       return 0;
     }
 
-    final counts = await Future.wait<int>([
-      _db.workoutDao.getUnsynced(userId).then((r) => r.length),
-      _db.workoutDao.getUnsyncedExercises(userId).then((r) => r.length),
-      _db.mealsDao.getUnsynced(userId).then((r) => r.length),
-      _db.waterLogsDao.getUnsynced(userId).then((r) => r.length),
-      _db.sleepLogsDao.getUnsynced(userId).then((r) => r.length),
-      _db.moodEntriesDao.getUnsynced(userId).then((r) => r.length),
-      _db.habitsDao.getUnsynced(userId).then((r) => r.length),
-      _db.userGoalsDao.getUnsynced(userId).then((r) => r.length),
-      _db.bodyMetricsDao.getUnsynced(userId).then((r) => r.length),
-      _db.setLogsDao.getUnsynced(userId).then((r) => r.length),
-      _db.weeklyPlanDao.getUnsynced(userId).then((r) => r.length),
-      _db.plannedMealsDao.getPendingSync(userId).then((r) => r.length),
-      _db.customFoodsDao.getPendingSync(userId).then((r) => r.length),
+    final counts = await Future.wait<(int, int)>([
+      _countPendingAndFailed(_db.workoutDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.workoutDao.getUnsyncedExercises(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.mealsDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.waterLogsDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.sleepLogsDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.moodEntriesDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.habitsDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.userGoalsDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.bodyMetricsDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.setLogsDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.weeklyPlanDao.getUnsynced(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.plannedMealsDao.getPendingSync(userId), (r) => r.syncStatus),
+      _countPendingAndFailed(_db.customFoodsDao.getPendingSync(userId), (r) => r.syncStatus),
     ]);
 
-    final total = counts.fold<int>(0, (sum, c) => sum + c);
-    _emit(_state.copyWith(pendingCount: total));
-    return total;
+    var pendingTotal = 0;
+    var failedTotal = 0;
+    for (final c in counts) {
+      pendingTotal += c.$1;
+      failedTotal += c.$2;
+    }
+    _emit(
+      _state.copyWith(
+        pendingCount: pendingTotal,
+        failedCount: failedTotal,
+      ),
+    );
+    return pendingTotal;
+  }
+
+  Future<(int, int)> _countPendingAndFailed<T>(
+    Future<List<T>> futureRows,
+    SyncStatus Function(T) statusOf,
+  ) async {
+    final rows = await futureRows;
+    var failed = 0;
+    for (final row in rows) {
+      if (statusOf(row) == SyncStatus.failed) failed++;
+    }
+    return (rows.length, failed);
+  }
+
+  /// Resets all `failed` local rows back to `pending` and triggers a sync.
+  Future<void> retryFailedItems() async {
+    final userId = _currentUserId();
+    if (userId == null || userId.isEmpty) return;
+
+    Future<void> resetTable(dynamic table) async {
+      await (_db.update(table)
+            ..where(
+              (dynamic t) =>
+                  t.userId.equals(userId) &
+                  t.syncStatus.equals(SyncStatus.failed.name),
+            ))
+          .write(
+        const RawValuesInsertable({
+          'sync_status': Variable('pending'),
+        }),
+      );
+    }
+
+    await Future.wait([
+      resetTable(_db.workouts),
+      resetTable(_db.workoutExercises),
+      resetTable(_db.meals),
+      resetTable(_db.waterLogs),
+      resetTable(_db.sleepLogs),
+      resetTable(_db.moodEntries),
+      resetTable(_db.habitCompletions),
+      resetTable(_db.userGoals),
+      resetTable(_db.bodyMetrics),
+      resetTable(_db.setLogs),
+      resetTable(_db.weeklyPlans),
+      resetTable(_db.plannedMeals),
+      resetTable(_db.customFoods),
+    ]);
+    await syncNow();
   }
 
   /// Runs a full PUSH -> PULL cycle if signed in, online, and not already syncing.
   Future<void> syncNow() async {
     final userId = _currentUserId();
     if (userId == null || userId.isEmpty) return;
-    if (_isSyncing) return;
+    if (_isSyncing || _state.sessionExpired) return;
 
     _isSyncing = true;
+    _hadRecordFailure = false;
     try {
       final pendingBefore = await refreshPendingCount();
       if (!await isOnline) {
@@ -232,22 +305,26 @@ class SyncService {
       final pendingAfter = await refreshPendingCount();
       _emit(
         _state.copyWith(
-          status: SyncStatusPhase.idle,
+          status: _hadRecordFailure ? SyncStatusPhase.error : SyncStatusPhase.idle,
           pendingCount: pendingAfter,
           lastSyncedAt: now,
-          clearError: true,
+          lastError: _hadRecordFailure ? ErrorMessages.syncPaused : null,
+          clearError: !_hadRecordFailure,
         ),
       );
-    } catch (error) {
+    } catch (error, stack) {
+      final failure = ErrorMapper.map(error, stack);
+      final isSessionExpired =
+          failure is AuthFailure || failure is PermissionFailure;
+      AppLogger.instance.warning('SyncService.syncNow', failure.message, error);
       final pendingAfter = await refreshPendingCount();
-      final message = error is AppException
-          ? error.message
-          : 'Sync paused. We will retry when your connection stabilizes.';
       _emit(
         _state.copyWith(
           status: SyncStatusPhase.error,
           pendingCount: pendingAfter,
-          lastError: message,
+          lastError:
+              isSessionExpired ? ErrorMessages.sessionExpired : failure.message,
+          sessionExpired: isSessionExpired,
         ),
       );
     } finally {
@@ -394,6 +471,10 @@ class SyncService {
   }
 
   /// Retries failed Firestore upserts with exponential backoff up to [maxRetryAttempts].
+  ///
+  /// - Auth/session expiry aborts sync immediately so the user can re-authenticate.
+  /// - Non-retryable per-record failures mark only that record as `failed` and
+  ///   continue syncing the remaining records.
   Future<void> _pushWithRetry({
     required String id,
     required Map<String, dynamic> payload,
@@ -401,25 +482,38 @@ class SyncService {
     required Future<void> Function(String id) markSynced,
     required Future<void> Function(String id) markFailed,
   }) async {
-    Object? lastError;
     for (var attempt = 1; attempt <= maxRetryAttempts; attempt++) {
       try {
         await upsertRemote(payload);
         await markSynced(id);
         return;
-      } catch (error) {
-        lastError = error;
+      } catch (error, stack) {
+        final failure = ErrorMapper.map(error, stack);
+        if (failure is AuthFailure || failure is PermissionFailure) {
+          await markFailed(id);
+          throw failure;
+        }
         await markFailed(id);
+        if (!failure.retryable) {
+          _hadRecordFailure = true;
+          AppLogger.instance.warning(
+            'SyncService',
+            'Permanent failure for record $id: ${failure.message}',
+          );
+          return;
+        }
         if (attempt < maxRetryAttempts) {
           final multiplier = 1 << (attempt - 1);
           await _delay(baseBackoff * multiplier);
+        } else {
+          _hadRecordFailure = true;
+          AppLogger.instance.warning(
+            'SyncService',
+            'Exhausted $maxRetryAttempts retries for record $id',
+          );
         }
       }
     }
-    throw SyncException(
-      'Unable to upload some records after $maxRetryAttempts attempts.',
-      lastError,
-    );
   }
 
   DateTime _readLastSyncedAt(String userId) {
@@ -588,17 +682,33 @@ class SyncService {
   }) async {
     final remoteDocs = await fetchChanged();
     for (final doc in remoteDocs) {
-      final model = fromMap(doc);
-      final id = idOf(model);
-      if (id.isEmpty) continue;
+      try {
+        final model = fromMap(doc);
+        final id = idOf(model);
+        if (id.isEmpty) {
+          AppLogger.instance.warning(
+            'SyncService',
+            'Skipping malformed remote document with empty id',
+          );
+          continue;
+        }
 
-      final existing = await getLocalById(id);
-      if (existing != null &&
-          localUpdatedAt(existing).toUtc().isAfter(updatedAtOf(model).toUtc())) {
-        // Last-write-wins: keep the newer local row.
-        continue;
+        final existing = await getLocalById(id);
+        if (existing != null &&
+            localUpdatedAt(existing)
+                .toUtc()
+                .isAfter(updatedAtOf(model).toUtc())) {
+          // Last-write-wins: keep the newer local row.
+          continue;
+        }
+        await upsertLocal(toCompanion(model));
+      } catch (error) {
+        AppLogger.instance.warning(
+          'SyncService',
+          'Skipping malformed remote document during pull',
+          error,
+        );
       }
-      await upsertLocal(toCompanion(model));
     }
   }
 }

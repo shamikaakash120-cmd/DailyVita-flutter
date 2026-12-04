@@ -41,9 +41,11 @@ class VitaSyncChip extends ConsumerWidget {
           colors.surface,
         ),
       SyncStatusPhase.error => (
-          syncState.pendingCount > 0
-              ? 'Pending ${syncState.pendingCount} ${syncState.pendingCount == 1 ? 'item' : 'items'}'
-              : 'Sync error',
+          syncState.failedCount > 0
+              ? '${syncState.failedCount} failed'
+              : (syncState.pendingCount > 0
+                  ? 'Pending ${syncState.pendingCount} ${syncState.pendingCount == 1 ? 'item' : 'items'}'
+                  : 'Sync error'),
           Icons.error_outline,
           colors.error,
           colors.surface,

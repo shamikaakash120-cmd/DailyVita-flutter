@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/app_constants.dart';
+import '../core/errors/error_messages.dart';
 import '../core/theme/app_theme.dart';
+import '../data/sync/sync_service.dart';
 import '../providers/app_providers.dart';
 import 'router.dart';
 
@@ -16,7 +18,9 @@ class DailyVitaApp extends ConsumerStatefulWidget {
 }
 
 class _DailyVitaAppState extends ConsumerState<DailyVitaApp> {
+  final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
   AppLifecycleListener? _lifecycleListener;
+  bool _handlingSessionExpiry = false;
 
   @override
   void initState() {
@@ -46,7 +50,26 @@ class _DailyVitaAppState extends ConsumerState<DailyVitaApp> {
       ref.watch(syncServiceProvider);
     }
 
+    ref.listen<SyncState>(syncStateProvider, (prev, next) async {
+      if (next.sessionExpired &&
+          !(prev?.sessionExpired ?? false) &&
+          !_handlingSessionExpiry) {
+        _handlingSessionExpiry = true;
+        try {
+          await ref.read(authRepositoryProvider).logout();
+          _scaffoldMessengerKey.currentState
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(content: Text(ErrorMessages.sessionExpired)),
+            );
+        } finally {
+          _handlingSessionExpiry = false;
+        }
+      }
+    });
+
     return MaterialApp.router(
+      scaffoldMessengerKey: _scaffoldMessengerKey,
       title: AppConstants.appName,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,

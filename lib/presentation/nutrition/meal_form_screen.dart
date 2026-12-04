@@ -356,8 +356,11 @@ class _MealFormScreenState extends ConsumerState<MealFormScreen> {
               ? const VitaLoader(message: 'Loading meal...')
               : state.loadError != null
               ? VitaErrorView(
+                  title: 'Not found',
                   message: state.loadError!,
                   onRetry: () => ref.invalidate(mealFormProvider(_args)),
+                  onGoBack: () =>
+                      context.canPop() ? context.pop() : context.go('/home'),
                 )
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(

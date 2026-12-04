@@ -6,6 +6,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/errors/app_exception.dart';
+import '../../core/utils/app_logger.dart';
 import '../../domain/entities/sync_metadata.dart';
 import '../../domain/exercise_type.dart';
 import '../../domain/goal_calculator.dart';
@@ -68,44 +70,58 @@ class AppDatabase extends _$AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
-      if (from < 2) {
-        await m.addColumn(workoutExercises, workoutExercises.exerciseType);
-        await m.addColumn(workoutExercises, workoutExercises.distanceKm);
-        await m.addColumn(workoutExercises, workoutExercises.durationMin);
-        await m.addColumn(workoutExercises, workoutExercises.holdSeconds);
-        await m.addColumn(workoutExercises, workoutExercises.addedWeightKg);
-        await m.addColumn(userGoals, userGoals.bodyWeightKg);
-        await customStatement(
-          "UPDATE workout_exercises SET exercise_type = 'strength' "
-          "WHERE exercise_type IS NULL OR exercise_type = ''",
+      try {
+        if (from < 2) {
+          await m.addColumn(workoutExercises, workoutExercises.exerciseType);
+          await m.addColumn(workoutExercises, workoutExercises.distanceKm);
+          await m.addColumn(workoutExercises, workoutExercises.durationMin);
+          await m.addColumn(workoutExercises, workoutExercises.holdSeconds);
+          await m.addColumn(workoutExercises, workoutExercises.addedWeightKg);
+          await m.addColumn(userGoals, userGoals.bodyWeightKg);
+          await customStatement(
+            "UPDATE workout_exercises SET exercise_type = 'strength' "
+            "WHERE exercise_type IS NULL OR exercise_type = ''",
+          );
+        }
+        if (from < 3) {
+          await m.addColumn(meals, meals.quantityAmount);
+          await m.addColumn(meals, meals.quantityUnit);
+        }
+        if (from < 4) {
+          await m.addColumn(userGoals, userGoals.proteinGoalG);
+          await m.addColumn(userGoals, userGoals.carbsGoalG);
+          await m.addColumn(userGoals, userGoals.fatGoalG);
+          await m.addColumn(userGoals, userGoals.sex);
+          await m.addColumn(userGoals, userGoals.birthYear);
+          await m.addColumn(userGoals, userGoals.heightCm);
+          await m.addColumn(userGoals, userGoals.activityLevel);
+          await m.addColumn(userGoals, userGoals.goalType);
+          await m.addColumn(userGoals, userGoals.onboardingDone);
+          await m.createTable(bodyMetrics);
+        }
+        if (from < 5) {
+          await m.createTable(setLogs);
+        }
+        if (from < 6) {
+          await m.addColumn(workouts, workouts.isRoutine);
+          await m.createTable(weeklyPlans);
+        }
+        if (from < 7) {
+          await m.createTable(plannedMeals);
+          await m.createTable(customFoods);
+        }
+      } catch (error, stack) {
+        AppLogger.instance.error(
+          'AppDatabase',
+          'Migration failed from v$from to v$to',
+          error,
+          stack,
         );
-      }
-      if (from < 3) {
-        await m.addColumn(meals, meals.quantityAmount);
-        await m.addColumn(meals, meals.quantityUnit);
-      }
-      if (from < 4) {
-        await m.addColumn(userGoals, userGoals.proteinGoalG);
-        await m.addColumn(userGoals, userGoals.carbsGoalG);
-        await m.addColumn(userGoals, userGoals.fatGoalG);
-        await m.addColumn(userGoals, userGoals.sex);
-        await m.addColumn(userGoals, userGoals.birthYear);
-        await m.addColumn(userGoals, userGoals.heightCm);
-        await m.addColumn(userGoals, userGoals.activityLevel);
-        await m.addColumn(userGoals, userGoals.goalType);
-        await m.addColumn(userGoals, userGoals.onboardingDone);
-        await m.createTable(bodyMetrics);
-      }
-      if (from < 5) {
-        await m.createTable(setLogs);
-      }
-      if (from < 6) {
-        await m.addColumn(workouts, workouts.isRoutine);
-        await m.createTable(weeklyPlans);
-      }
-      if (from < 7) {
-        await m.createTable(plannedMeals);
-        await m.createTable(customFoods);
+        throw StorageFailure(
+          'Could not upgrade local database safely. Please restart the app.',
+          error,
+          'Migration v$from -> v$to',
+        );
       }
     },
   );

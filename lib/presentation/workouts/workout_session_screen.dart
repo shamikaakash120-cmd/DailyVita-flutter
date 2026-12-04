@@ -214,10 +214,14 @@ class _WorkoutSessionScreenState extends ConsumerState<WorkoutSessionScreen> {
               ? const VitaLoader(message: 'Starting workout...')
               : state.loadError != null
                   ? VitaErrorView(
+                      title: 'Not found',
                       message: state.loadError!,
                       onRetry: () => ref.invalidate(
                         workoutSessionProvider(widget.workoutId),
                       ),
+                      onGoBack: () => context.canPop()
+                          ? context.pop()
+                          : context.go('/home'),
                     )
                   : state.showSummary
                       ? _SessionSummaryView(
