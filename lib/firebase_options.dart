@@ -20,7 +20,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBUz7V7LNUnLeQiVNE2N80xer2nnv9j-LQ',
-    appId: '1:1060841505088:android:ff0455a4696207f9e47aa5',
+    appId: '1:1060841505088:android:18064fc256fc0b95e47aa5',
     messagingSenderId: '1060841505088',
     projectId: 'dailyvita-9e5a7',
     storageBucket: 'dailyvita-9e5a7.firebasestorage.app',

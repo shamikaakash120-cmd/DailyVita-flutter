@@ -1,4 +1,4 @@
-package com.example.daily_vita
+package com.e195569.dailyvita
 
 import io.flutter.embedding.android.FlutterActivity
 
