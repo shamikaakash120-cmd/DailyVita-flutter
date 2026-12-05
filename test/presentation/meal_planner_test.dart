@@ -475,9 +475,11 @@ void main() {
         expect(find.text('Logged'), findsOneWidget);
         expect(find.text('Undo'), findsOneWidget);
 
-        final loggedMeals = await mealRepo.getMealsForDay('u1', today);
+        final loggedMeals = await tester.runAsync(
+          () => mealRepo.getMealsForDay('u1', today),
+        );
         expect(loggedMeals, hasLength(1));
-        expect(loggedMeals.first.name, 'Egg Toast');
+        expect(loggedMeals!.first.name, 'Egg Toast');
 
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(Duration.zero);
